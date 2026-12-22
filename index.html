@@ -996,7 +996,7 @@
       document.getElementById('authScreen').style.display = 'none';
 
       /* Paint cached People list synchronously in 0ms */
-      var usersRaw = localStorage.getItem('hii_cached_users') || localStorage.getItem('hii-app-users-cache');
+      var usersRaw = localStorage.getItem('hii_users_cache') || localStorage.getItem('hii_cached_users') || localStorage.getItem('hii-app-users-cache');
       var cachedUsers = usersRaw ? JSON.parse(usersRaw) : [];
       if(!Array.isArray(cachedUsers)) cachedUsers = [];
       var usersByUid = {};
@@ -1037,7 +1037,7 @@
       }
 
       /* Paint cached My Chats synchronously in 0ms */
-      var chatsRaw = localStorage.getItem('hii-app-chats-cache');
+      var chatsRaw = localStorage.getItem('hii_chats_cache') || localStorage.getItem('hii-app-chats-cache');
       var chatsObj = chatsRaw ? JSON.parse(chatsRaw) : null;
       if(chatsObj && chatsObj.uid === cached.uid && Array.isArray(chatsObj.items) && chatsObj.items.length > 0){
         var cItems = chatsObj.items.slice().sort(function(a, b){
@@ -1151,24 +1151,16 @@ try{
 const auth = firebaseReady ? firebase.auth() : null;
 const db = firebaseReady ? firebase.firestore() : null;
 
-/* Enable Firestore local disk cache so chats, requests, and users load instantaneously */
-if(db && typeof db.enablePersistence === 'function'){
-  db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
-    if(err && (err.code === 'failed-precondition' || err.code === 'unimplemented')){
-      return;
-    }
-    console.warn('Firestore local cache unavailable:', err);
-  });
-}
-
 /* ---------- username / auth / pair / device-lock / session-cache helpers ---------- */
 const INTERNAL_AUTH_DOMAIN = '@hiiapp.com';
 const USERNAME_PATTERN = /^[a-zA-Z0-9._]{3,20}$/;
 const DEVICE_ID_KEY = 'hii-app-device-id';
 const SESSION_CACHE_KEY = 'hii-app-session-cache';
-const USERS_CACHE_KEY = 'hii_cached_users';
-const LEGACY_USERS_CACHE_KEY = 'hii-app-users-cache';
-const CHATS_CACHE_KEY = 'hii-app-chats-cache';
+const USERS_CACHE_KEY = 'hii_users_cache';
+const LEGACY_USERS_CACHE_KEY_1 = 'hii_cached_users';
+const LEGACY_USERS_CACHE_KEY_2 = 'hii-app-users-cache';
+const CHATS_CACHE_KEY = 'hii_chats_cache';
+const LEGACY_CHATS_CACHE_KEY = 'hii-app-chats-cache';
 const DEVICE_LOCKED_MSG = 'This account is already logged in on another phone.';
 
 function readSessionCache(){
@@ -1195,7 +1187,9 @@ function clearSessionCache(){
 
 function readUsersCache(){
   try{
-    const raw = localStorage.getItem(USERS_CACHE_KEY) || localStorage.getItem(LEGACY_USERS_CACHE_KEY);
+    const raw = localStorage.getItem(USERS_CACHE_KEY)
+      || localStorage.getItem(LEGACY_USERS_CACHE_KEY_1)
+      || localStorage.getItem(LEGACY_USERS_CACHE_KEY_2);
     if(!raw) return [];
     const parsed = JSON.parse(raw);
     if(!Array.isArray(parsed)) return [];
@@ -1219,7 +1213,7 @@ function saveUsersCache(users){
 function readChatsCache(uid){
   if(!uid) return [];
   try{
-    const raw = localStorage.getItem(CHATS_CACHE_KEY);
+    const raw = localStorage.getItem(CHATS_CACHE_KEY) || localStorage.getItem(LEGACY_CHATS_CACHE_KEY);
     if(!raw) return [];
     const parsed = JSON.parse(raw);
     if(parsed && parsed.uid === uid && Array.isArray(parsed.items)){
@@ -1261,8 +1255,10 @@ function saveChatsCache(uid, chats){
 }
 function clearDataCaches(){
   try{ localStorage.removeItem(USERS_CACHE_KEY); }catch(e){}
-  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY_1); }catch(e){}
+  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY_2); }catch(e){}
   try{ localStorage.removeItem(CHATS_CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(LEGACY_CHATS_CACHE_KEY); }catch(e){}
 }
 
 function getChatsSignature(chats, uid){
@@ -1841,6 +1837,8 @@ function switchHomeTab(tab){
     if(currentUser && !peopleLoadedOnce && !peopleLoading){
       loadPeopleOnce(false);
     }
+  } else if(tab === 'requests' && currentUser){
+    loadRequestsOnce(currentUser);
   }
 }
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -2685,16 +2683,16 @@ async function loadPeopleOnce(forceServer){
   if(!db || peopleLoading) return;
   peopleLoading = true;
   try{
-    const usersQuery = db.collection('users').limit(50);
+    const usersRef = db.collection('users');
     let snap;
     if(forceServer){
       try{
-        snap = await usersQuery.get({ source: 'server' });
+        snap = await usersRef.get({ source: 'server' });
       }catch(serverErr){
-        snap = await usersQuery.get();
+        snap = await usersRef.get();
       }
     } else {
-      snap = await usersQuery.get();
+      snap = await usersRef.get();
     }
     allUsers = snap.docs.map(d => {
       const data = d.data() || {};
@@ -2845,7 +2843,7 @@ async function sendChatRequest(targetUser, btn){
   btn.disabled = true;
   btn.textContent = 'Sending...';
   try{
-    await db.collection('friend_requests').doc(pairId).set({
+    const reqDoc = {
       pairId,
       participants,
       fromUid: currentUser.uid,
@@ -2855,7 +2853,11 @@ async function sendChatRequest(targetUser, btn){
       status: 'pending',
       createdAt: Date.now(),
       updatedAt: Date.now()
-    });
+    };
+    await db.collection('friend_requests').doc(pairId).set(reqDoc);
+    allRequests.set(pairId, reqDoc);
+    renderRequestsList();
+    renderPeopleList();
     queueNotification(
       targetUser.uid,
       myName || 'Hii App',
@@ -2895,6 +2897,9 @@ async function acceptRequest(req){
       updatedAt: now
     }, { merge: true });
 
+    allRequests.set(pairId, Object.assign({}, req, { status: 'accepted', updatedAt: now }));
+    renderRequestsList();
+    renderPeopleList();
     showToast('Connected with @' + (req.fromUsername || 'friend') + '!');
     switchHomeTab('chats');
   }catch(e){
@@ -2907,10 +2912,14 @@ async function declineRequest(req){
   if(!db || !currentUser || !req) return;
   const pairId = req.pairId || getPairId(req.fromUid, req.toUid);
   try{
+    const now = Date.now();
     await db.collection('friend_requests').doc(pairId).set({
       status: 'declined',
-      updatedAt: Date.now()
+      updatedAt: now
     }, { merge: true });
+    allRequests.set(pairId, Object.assign({}, req, { status: 'declined', updatedAt: now }));
+    renderRequestsList();
+    renderPeopleList();
     showToast('Request declined.');
   }catch(e){
     console.error(e);
@@ -2923,6 +2932,9 @@ async function cancelRequest(req){
   const pairId = req.pairId || getPairId(req.fromUid, req.toUid);
   try{
     await db.collection('friend_requests').doc(pairId).delete();
+    allRequests.delete(pairId);
+    renderRequestsList();
+    renderPeopleList();
     showToast('Request canceled.');
   }catch(e){
     console.error(e);
@@ -3165,6 +3177,47 @@ textbox.addEventListener('keydown', (e) => {
 });
 sendbtn.addEventListener('click', sendMessage);
 
+async function loadRequestsOnce(user){
+  if(!db || !user || !user.uid) return;
+  try{
+    const snap = await db.collection('friend_requests')
+      .where('participants', 'array-contains', user.uid)
+      .get();
+    const next = new Map();
+    snap.docs.forEach(d => {
+      const data = d.data();
+      next.set(data.pairId || d.id, data);
+    });
+    allRequests = next;
+    renderRequestsList();
+    renderPeopleList();
+  }catch(err){
+    console.error('Requests load error:', err);
+  }
+}
+
+async function verifyDeviceLockOnce(user){
+  if(!db || !user || !user.uid || isLoggingIn || authFlowInProgress || isIntentionalSignOut) return;
+  try{
+    const snap = await db.collection('users').doc(user.uid).get();
+    if(isLoggingIn || authFlowInProgress || isIntentionalSignOut || !snap.exists) return;
+    const data = snap.data() || {};
+    if(data.activeDeviceId && data.activeDeviceId !== myDeviceId){
+      forceSignOutWithMessage(DEVICE_LOCKED_MSG);
+    } else if(data.isLoggedIn === false){
+      forceSignOutWithMessage('Your session was logged out. Please log in again.');
+    }
+  }catch(err){
+    console.warn('Device lock check skipped:', err);
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && currentUser && !isLoggingIn && !authFlowInProgress){
+    verifyDeviceLockOnce(currentUser);
+  }
+});
+
 /* ---------- start real-time listeners after login ---------- */
 function startHomeListeners(user){
   stopAllListeners(false);
@@ -3183,39 +3236,11 @@ function startHomeListeners(user){
   renderChatsList();
   renderPeopleList();
 
-  /* Real-time Single-Device Session Lock watcher */
-  unsubDeviceLock = db.collection('users').doc(user.uid).onSnapshot((snap) => {
-    if(isLoggingIn || authFlowInProgress || isIntentionalSignOut || !snap.exists) return;
-    /* Ignore stale local persistence cache snapshots (e.g. pre-login isLoggedIn: false) */
-    if(snap.metadata && snap.metadata.fromCache) return;
-    const data = snap.data() || {};
-    if(data.activeDeviceId && data.activeDeviceId !== myDeviceId){
-      forceSignOutWithMessage(DEVICE_LOCKED_MSG);
-    } else if(data.isLoggedIn === false){
-      forceSignOutWithMessage('Your session was logged out. Please log in again.');
-    }
-  }, (err) => {
-    console.error('Device lock listener error:', err);
-  });
-
-  /* One-time People directory fetch (max 30 users, cached locally) */
+  /* One-time lightweight fetches (zero onSnapshot listeners on users or friend_requests) */
   loadPeopleOnce(false);
+  loadRequestsOnce(user);
 
-  unsubRequests = db.collection('friend_requests')
-    .where('participants', 'array-contains', user.uid)
-    .onSnapshot((snap) => {
-      const next = new Map();
-      snap.docs.forEach(d => {
-        const data = d.data();
-        next.set(data.pairId || d.id, data);
-      });
-      allRequests = next;
-      renderRequestsList();
-      renderPeopleList();
-    }, (err) => {
-      console.error('Requests listener error:', err);
-    });
-
+  /* Single lightweight real-time listener for the user's active private_chats */
   unsubChats = db.collection('private_chats')
     .where('participants', 'array-contains', user.uid)
     .onSnapshot((snap) => {
