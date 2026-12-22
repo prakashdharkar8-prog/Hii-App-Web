@@ -1175,6 +1175,8 @@ let toastTimer = null;
 let cachedAndroidFCMToken = '';
 let lastSavedFcmTokenKey = '';
 let fcmTokenPromiseInFlight = false;
+let fcmPollTimer = null;
+let fcmPollStartedAt = 0;
 let audioCtx = null;
 let lastNotifySoundAt = 0;
 let activeChatMsgListenerInit = false;
@@ -1323,46 +1325,89 @@ async function fetchAndroidFCMToken(){
 }
 
 async function saveFCMTokenToProfile(user, tokenOverride, force){
-  if(!db || !user || !user.uid) return;
+  if(!db || !user || !user.uid) return false;
   const token = cleanFcmToken(tokenOverride) || readWindowFCMToken() || cachedAndroidFCMToken;
-  if(!token) return;
+  if(!token) return false;
   cachedAndroidFCMToken = token;
   const key = user.uid + ':' + token;
-  if(!force && lastSavedFcmTokenKey === key) return;
+  if(!force && lastSavedFcmTokenKey === key) return true;
   try{
     await db.collection('users').doc(user.uid).set({
       fcmToken: token,
+      fcmUpdatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: Date.now()
     }, { merge: true });
     lastSavedFcmTokenKey = key;
+    return true;
   }catch(e){
     console.warn('Could not save FCM token:', e);
+    return false;
   }
 }
 
 async function syncAndroidFCMToken(user, force){
-  if(!user || !db) return;
-  if(fcmTokenPromiseInFlight && !force) return;
+  if(!user || !db) return false;
+  if(fcmTokenPromiseInFlight && !force) return false;
   fcmTokenPromiseInFlight = true;
   try{
     const token = await fetchAndroidFCMToken();
     if(token && currentUser && currentUser.uid === user.uid){
-      await saveFCMTokenToProfile(user, token, force);
+      return await saveFCMTokenToProfile(user, token, force);
     }
+    return false;
   }finally{
     fcmTokenPromiseInFlight = false;
   }
 }
 
-function handleFcmTokenReady(ev){
-  const evToken = (ev && typeof ev.detail === 'string')
-    ? cleanFcmToken(ev.detail)
-    : (ev && ev.detail && typeof ev.detail.token === 'string' ? cleanFcmToken(ev.detail.token) : '');
-  const token = evToken || readWindowFCMToken();
+function stopFcmTokenPolling(){
+  if(fcmPollTimer){
+    clearInterval(fcmPollTimer);
+    fcmPollTimer = null;
+  }
+}
+
+function startFcmTokenPolling(user){
+  stopFcmTokenPolling();
+  if(!user || !user.uid || !db) return;
+  const targetUid = user.uid;
+  fcmPollStartedAt = Date.now();
+
+  const pollOnce = async () => {
+    if(!currentUser || currentUser.uid !== targetUid){
+      stopFcmTokenPolling();
+      return;
+    }
+    if(Date.now() - fcmPollStartedAt >= 30000){
+      stopFcmTokenPolling();
+      return;
+    }
+    const token = await fetchAndroidFCMToken();
+    if(token && currentUser && currentUser.uid === targetUid){
+      const saved = await saveFCMTokenToProfile(currentUser, token, false);
+      if(saved){
+        stopFcmTokenPolling();
+      }
+    }
+  };
+
+  /* Immediate check followed by lightweight polling every 3s for up to 30s */
+  pollOnce();
+  fcmPollTimer = setInterval(pollOnce, 3000);
+}
+
+async function handleFcmTokenReady(ev){
+  const evToken = (ev && ev.detail && typeof ev.detail.token === 'string')
+    ? cleanFcmToken(ev.detail.token)
+    : (ev && typeof ev.detail === 'string' ? cleanFcmToken(ev.detail) : '');
+  const token = evToken || readWindowFCMToken() || await fetchAndroidFCMToken();
   if(token){
     cachedAndroidFCMToken = token;
-    if(currentUser){
-      saveFCMTokenToProfile(currentUser, token, false);
+    if(currentUser && currentUser.uid){
+      const saved = await saveFCMTokenToProfile(currentUser, token, false);
+      if(saved){
+        stopFcmTokenPolling();
+      }
     }
   }
 }
@@ -1684,6 +1729,7 @@ async function claimDeviceLock(user, name, forceOverride){
     };
     if(currentFcmToken){
       payload.fcmToken = currentFcmToken;
+      payload.fcmUpdatedAt = firebase.firestore.FieldValue.serverTimestamp();
     }
     tx.set(userRef, payload, { merge: true });
   });
@@ -1739,6 +1785,7 @@ function enterAuthenticatedHome(user, name){
   switchHomeTab('chats');
   startHomeListeners(user);
   syncAndroidFCMToken(user, false);
+  startFcmTokenPolling(user);
   syncViewportHeight();
 }
 
@@ -1926,6 +1973,7 @@ function stopActiveChat(){
 
 function stopAllListeners(){
   stopActiveChat();
+  stopFcmTokenPolling();
   if(unsubDeviceLock){ unsubDeviceLock(); unsubDeviceLock = null; }
   if(unsubRequests){ unsubRequests(); unsubRequests = null; }
   if(unsubChats){ unsubChats(); unsubChats = null; }
