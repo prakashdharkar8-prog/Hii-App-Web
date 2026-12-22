@@ -783,7 +783,7 @@
         </button>
       </div>
       <div class="list-scroll" id="peopleList">
-        <div class="empty-box"><b>Loading people...</b>Checking registered Hii App users.</div>
+        <div class="empty-box"><b>No other users yet</b>Registered Hii App users will appear here.</div>
       </div>
     </div>
 
@@ -953,12 +953,40 @@
 <!-- Zero-delay first paint before external Firebase SDK finishes downloading -->
 <script>
 (function instantBoot(){
+  function escInitial(name){
+    return String(name || '?').charAt(0).toUpperCase();
+  }
+  function toMs(val){
+    if(typeof val === 'number' && isFinite(val)) return val;
+    if(val && typeof val.seconds === 'number') return val.seconds * 1000;
+    return 0;
+  }
+  function fmtTime(val){
+    var ms = toMs(val);
+    if(!ms) return '';
+    var d = new Date(ms);
+    if(isNaN(d.getTime())) return '';
+    var now = new Date();
+    if(d.toDateString() === now.toDateString()){
+      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    var y = new Date(now.getTime());
+    y.setDate(now.getDate() - 1);
+    if(d.toDateString() === y.toDateString()) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  function makeRowAvatar(name){
+    var av = document.createElement('div');
+    av.className = 'avatar sm';
+    av.textContent = escInitial(name);
+    return av;
+  }
   try{
     var raw = localStorage.getItem('hii-app-session-cache');
     var cached = raw ? JSON.parse(raw) : null;
     if(cached && cached.uid && cached.username){
       var safeName = String(cached.username);
-      var initial = safeName.charAt(0).toUpperCase();
+      var initial = escInitial(safeName);
       document.getElementById('homeAvatarInitial').textContent = initial;
       document.getElementById('homeStatusLine').textContent = '@' + safeName;
       document.getElementById('menuAvatar').textContent = initial;
@@ -966,6 +994,117 @@
       document.getElementById('deleteTargetUser').textContent = '@' + safeName;
       document.getElementById('homeScreen').style.display = 'flex';
       document.getElementById('authScreen').style.display = 'none';
+
+      /* Paint cached People list synchronously in 0ms */
+      var usersRaw = localStorage.getItem('hii-app-users-cache');
+      var cachedUsers = usersRaw ? JSON.parse(usersRaw) : [];
+      if(!Array.isArray(cachedUsers)) cachedUsers = [];
+      var usersByUid = {};
+      var otherUsers = [];
+      for(var i = 0; i < cachedUsers.length; i++){
+        var u = cachedUsers[i];
+        if(u && u.uid){
+          usersByUid[u.uid] = u;
+          if(u.uid !== cached.uid) otherUsers.push(u);
+        }
+      }
+      if(otherUsers.length > 0){
+        otherUsers.sort(function(a, b){ return String(a.username || '').localeCompare(String(b.username || '')); });
+        var pFrag = document.createDocumentFragment();
+        for(var j = 0; j < otherUsers.length; j++){
+          var ou = otherUsers[j];
+          var pRow = document.createElement('div');
+          pRow.className = 'list-item';
+          pRow.appendChild(makeRowAvatar(ou.username));
+          var pBody = document.createElement('div');
+          pBody.className = 'item-body';
+          var pName = document.createElement('div');
+          pName.className = 'item-name';
+          pName.textContent = ou.username || 'User';
+          var pSub = document.createElement('div');
+          pSub.className = 'item-sub';
+          pSub.textContent = '@' + (ou.username || 'user');
+          pBody.appendChild(pName);
+          pBody.appendChild(pSub);
+          pRow.appendChild(pBody);
+          pFrag.appendChild(pRow);
+        }
+        var pListEl = document.getElementById('peopleList');
+        if(pListEl){
+          pListEl.innerHTML = '';
+          pListEl.appendChild(pFrag);
+        }
+      }
+
+      /* Paint cached My Chats synchronously in 0ms */
+      var chatsRaw = localStorage.getItem('hii-app-chats-cache');
+      var chatsObj = chatsRaw ? JSON.parse(chatsRaw) : null;
+      if(chatsObj && chatsObj.uid === cached.uid && Array.isArray(chatsObj.items) && chatsObj.items.length > 0){
+        var cItems = chatsObj.items.slice().sort(function(a, b){
+          return toMs(b.lastMessageTime || b.lastMessageAt || b.createdAt) - toMs(a.lastMessageTime || a.lastMessageAt || a.createdAt);
+        });
+        var cCountEl = document.getElementById('chatsCount');
+        if(cCountEl){
+          cCountEl.textContent = String(cItems.length);
+          cCountEl.style.display = 'inline-flex';
+        }
+        var cFrag = document.createDocumentFragment();
+        for(var k = 0; k < cItems.length; k++){
+          var ch = cItems[k];
+          var parts = Array.isArray(ch.participants) ? ch.participants : [];
+          var fUid = '';
+          for(var p = 0; p < parts.length; p++){
+            if(parts[p] !== cached.uid){ fUid = parts[p]; break; }
+          }
+          var fName = (ch.usernames && fUid && ch.usernames[fUid]) || (usersByUid[fUid] && usersByUid[fUid].username) || 'Friend';
+          var unread = (ch.unreadCounts && Number(ch.unreadCounts[cached.uid]) > 0) ? Math.floor(Number(ch.unreadCounts[cached.uid])) : 0;
+
+          var cBtn = document.createElement('button');
+          cBtn.type = 'button';
+          cBtn.className = 'list-item';
+          cBtn.appendChild(makeRowAvatar(fName));
+
+          var cBody = document.createElement('div');
+          cBody.className = 'item-body';
+          var cName = document.createElement('div');
+          cName.className = 'item-name';
+          cName.textContent = fName;
+          var cSub = document.createElement('div');
+          cSub.className = 'item-sub' + (unread > 0 ? ' unread' : '');
+          if(typeof ch.lastMessage === 'string' && ch.lastMessage.trim().length > 0){
+            cSub.textContent = (ch.lastSenderUid === cached.uid ? 'You: ' : '') + ch.lastMessage;
+          } else if(ch.lastIv && ch.lastCt){
+            cSub.textContent = 'Encrypted message';
+          } else {
+            cSub.textContent = 'Say hello to start your private chat';
+          }
+          cBody.appendChild(cName);
+          cBody.appendChild(cSub);
+
+          var rightMeta = document.createElement('div');
+          rightMeta.className = 'item-meta-right';
+          var timeEl = document.createElement('div');
+          timeEl.className = 'item-time' + (unread > 0 ? ' unread' : '');
+          timeEl.textContent = fmtTime(ch.lastMessageTime || ch.lastMessageAt || ch.createdAt);
+          rightMeta.appendChild(timeEl);
+          if(unread > 0){
+            var badge = document.createElement('span');
+            badge.className = 'unread-badge';
+            badge.textContent = String(unread);
+            badge.setAttribute('aria-label', unread + ' unread messages');
+            rightMeta.appendChild(badge);
+          }
+
+          cBtn.appendChild(cBody);
+          cBtn.appendChild(rightMeta);
+          cFrag.appendChild(cBtn);
+        }
+        var cListEl = document.getElementById('chatsList');
+        if(cListEl){
+          cListEl.innerHTML = '';
+          cListEl.appendChild(cFrag);
+        }
+      }
       return;
     }
   }catch(e){}
@@ -1027,6 +1166,8 @@ const INTERNAL_AUTH_DOMAIN = '@hiiapp.com';
 const USERNAME_PATTERN = /^[a-zA-Z0-9._]{3,20}$/;
 const DEVICE_ID_KEY = 'hii-app-device-id';
 const SESSION_CACHE_KEY = 'hii-app-session-cache';
+const USERS_CACHE_KEY = 'hii-app-users-cache';
+const CHATS_CACHE_KEY = 'hii-app-chats-cache';
 const DEVICE_LOCKED_MSG = 'This account is already logged in on another phone.';
 
 function readSessionCache(){
@@ -1049,6 +1190,104 @@ function saveSessionCache(uid, username){
 }
 function clearSessionCache(){
   try{ localStorage.removeItem(SESSION_CACHE_KEY); }catch(e){}
+}
+
+function readUsersCache(){
+  try{
+    const raw = localStorage.getItem(USERS_CACHE_KEY);
+    if(!raw) return [];
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) return [];
+    return parsed.filter(u => u && typeof u.uid === 'string' && u.uid);
+  }catch(e){ return []; }
+}
+function saveUsersCache(users){
+  try{
+    if(!Array.isArray(users)) return;
+    const clean = users
+      .filter(u => u && typeof u.uid === 'string' && u.uid)
+      .map(u => ({
+        uid: u.uid,
+        username: typeof u.username === 'string' ? u.username : '',
+        usernameLower: typeof u.usernameLower === 'string' ? u.usernameLower : '',
+        fcmToken: typeof u.fcmToken === 'string' ? u.fcmToken : ''
+      }));
+    localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(clean));
+  }catch(e){}
+}
+function readChatsCache(uid){
+  if(!uid) return [];
+  try{
+    const raw = localStorage.getItem(CHATS_CACHE_KEY);
+    if(!raw) return [];
+    const parsed = JSON.parse(raw);
+    if(parsed && parsed.uid === uid && Array.isArray(parsed.items)){
+      return parsed.items.filter(c => c && typeof c === 'object');
+    }
+    return [];
+  }catch(e){ return []; }
+}
+function saveChatsCache(uid, chats){
+  if(!uid || !Array.isArray(chats)) return;
+  try{
+    const clean = chats
+      .filter(c => c && typeof c === 'object')
+      .map(c => {
+        const ts = toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt);
+        const counts = {};
+        if(c.unreadCounts && typeof c.unreadCounts === 'object'){
+          Object.keys(c.unreadCounts).forEach(k => {
+            const n = Number(c.unreadCounts[k]);
+            if(Number.isFinite(n) && n >= 0) counts[k] = Math.floor(n);
+          });
+        }
+        return {
+          pairId: typeof c.pairId === 'string' ? c.pairId : '',
+          participants: Array.isArray(c.participants) ? c.participants.slice(0, 4) : [],
+          usernames: (c.usernames && typeof c.usernames === 'object') ? c.usernames : {},
+          lastMessage: typeof c.lastMessage === 'string' ? c.lastMessage : '',
+          lastSenderUid: typeof c.lastSenderUid === 'string' ? c.lastSenderUid : '',
+          lastMessageTime: ts,
+          lastMessageAt: toEpochMs(c.lastMessageAt || c.lastMessageTime || c.createdAt),
+          createdAt: toEpochMs(c.createdAt),
+          lastIv: typeof c.lastIv === 'string' ? c.lastIv : '',
+          lastCt: typeof c.lastCt === 'string' ? c.lastCt : '',
+          unreadCounts: counts
+        };
+      });
+    localStorage.setItem(CHATS_CACHE_KEY, JSON.stringify({ uid, items: clean }));
+  }catch(e){}
+}
+function clearDataCaches(){
+  try{ localStorage.removeItem(USERS_CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(CHATS_CACHE_KEY); }catch(e){}
+}
+
+function getChatsSignature(chats, uid){
+  return chats.map(c => {
+    const pid = c.pairId || '';
+    const ts = toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt);
+    const lm = typeof c.lastMessage === 'string' ? c.lastMessage : '';
+    const ls = typeof c.lastSenderUid === 'string' ? c.lastSenderUid : '';
+    const lc = typeof c.lastCt === 'string' ? c.lastCt : '';
+    const un = getUnreadCountForUser(c, uid);
+    const f = getFriendFromChat(c);
+    const previewMode = (lm.trim() || !lc) ? 'p' : (currentUser ? 'd' : 'e');
+    return pid + '|' + f.name + '|' + ts + '|' + ls + '|' + lm + '|' + lc + '|' + un + '|' + previewMode;
+  }).join('||');
+}
+
+function getPeopleSignature(query, uid, filtered, acceptedPairIds){
+  return query + '::' + uid + '::' + filtered.map(u => {
+    const pairId = getPairId(uid, u.uid);
+    const req = allRequests.get(pairId);
+    const isConnected = acceptedPairIds.has(pairId) || (req && req.status === 'accepted');
+    let state = 'none';
+    if(isConnected) state = 'connected';
+    else if(req && req.status === 'pending' && req.fromUid === uid) state = 'out';
+    else if(req && req.status === 'pending' && req.toUid === uid) state = 'in';
+    return u.uid + '|' + (u.username || '') + '|' + state;
+  }).join('||');
 }
 
 function getOrCreateDeviceId(){
@@ -1175,8 +1414,9 @@ let toastTimer = null;
 let cachedAndroidFCMToken = '';
 let lastSavedFcmTokenKey = '';
 let fcmTokenPromiseInFlight = false;
-let fcmPollTimer = null;
-let fcmPollStartedAt = 0;
+let cachedSessionUid = '';
+let lastRenderedChatsSig = '';
+let lastRenderedPeopleSig = '';
 let audioCtx = null;
 let lastNotifySoundAt = 0;
 let activeChatMsgListenerInit = false;
@@ -1360,42 +1600,6 @@ async function syncAndroidFCMToken(user, force){
   }
 }
 
-function stopFcmTokenPolling(){
-  if(fcmPollTimer){
-    clearInterval(fcmPollTimer);
-    fcmPollTimer = null;
-  }
-}
-
-function startFcmTokenPolling(user){
-  stopFcmTokenPolling();
-  if(!user || !user.uid || !db) return;
-  const targetUid = user.uid;
-  fcmPollStartedAt = Date.now();
-
-  const pollOnce = async () => {
-    if(!currentUser || currentUser.uid !== targetUid){
-      stopFcmTokenPolling();
-      return;
-    }
-    if(Date.now() - fcmPollStartedAt >= 30000){
-      stopFcmTokenPolling();
-      return;
-    }
-    const token = await fetchAndroidFCMToken();
-    if(token && currentUser && currentUser.uid === targetUid){
-      const saved = await saveFCMTokenToProfile(currentUser, token, false);
-      if(saved){
-        stopFcmTokenPolling();
-      }
-    }
-  };
-
-  /* Immediate check followed by lightweight polling every 3s for up to 30s */
-  pollOnce();
-  fcmPollTimer = setInterval(pollOnce, 3000);
-}
-
 async function handleFcmTokenReady(ev){
   const evToken = (ev && ev.detail && typeof ev.detail.token === 'string')
     ? cleanFcmToken(ev.detail.token)
@@ -1404,10 +1608,7 @@ async function handleFcmTokenReady(ev){
   if(token){
     cachedAndroidFCMToken = token;
     if(currentUser && currentUser.uid){
-      const saved = await saveFCMTokenToProfile(currentUser, token, false);
-      if(saved){
-        stopFcmTokenPolling();
-      }
+      await saveFCMTokenToProfile(currentUser, token, false);
     }
   }
 }
@@ -1761,7 +1962,9 @@ async function forceSignOutWithMessage(msg){
   pendingAuthErrorMsg = msg;
   lastSavedFcmTokenKey = '';
   clearSessionCache();
-  stopAllListeners();
+  clearDataCaches();
+  cachedSessionUid = '';
+  stopAllListeners(true);
   myName = '';
   chatScreenEl.style.display = 'none';
   homeScreenEl.style.display = 'none';
@@ -1776,6 +1979,7 @@ async function forceSignOutWithMessage(msg){
 
 function enterAuthenticatedHome(user, name){
   myName = name || getDisplayUsername(user);
+  cachedSessionUid = user.uid;
   hideSwitchDeviceOption();
   saveSessionCache(user.uid, myName);
   updateUserUI(myName);
@@ -1785,7 +1989,6 @@ function enterAuthenticatedHome(user, name){
   switchHomeTab('chats');
   startHomeListeners(user);
   syncAndroidFCMToken(user, false);
-  startFcmTokenPolling(user);
   syncViewportHeight();
 }
 
@@ -1971,20 +2174,23 @@ function stopActiveChat(){
   threadEl.innerHTML = EMPTY_CHAT_HTML;
 }
 
-function stopAllListeners(){
+function stopAllListeners(clearData = true){
   stopActiveChat();
-  stopFcmTokenPolling();
   if(unsubDeviceLock){ unsubDeviceLock(); unsubDeviceLock = null; }
   if(unsubRequests){ unsubRequests(); unsubRequests = null; }
   if(unsubChats){ unsubChats(); unsubChats = null; }
   chatsListenerInit = false;
   lastKnownChatMsgTs.clear();
-  allUsers = [];
-  peopleLoadedOnce = false;
   peopleLoading = false;
-  allRequests = new Map();
-  allChats = [];
-  pairKeyCache.clear();
+  if(clearData){
+    allUsers = [];
+    peopleLoadedOnce = false;
+    allRequests = new Map();
+    allChats = [];
+    pairKeyCache.clear();
+    lastRenderedChatsSig = '';
+    lastRenderedPeopleSig = '';
+  }
 }
 
 /* ---------- logout & account deletion ---------- */
@@ -1994,7 +2200,9 @@ $('logoutBtn').addEventListener('click', async () => {
   const userToUnlock = auth && auth.currentUser;
   lastSavedFcmTokenKey = '';
   clearSessionCache();
-  stopAllListeners();
+  clearDataCaches();
+  cachedSessionUid = '';
+  stopAllListeners(true);
   myName = '';
   chatScreenEl.style.display = 'none';
   homeScreenEl.style.display = 'none';
@@ -2038,7 +2246,9 @@ confirmDeleteBtn.addEventListener('click', async () => {
 
     isIntentionalSignOut = true;
     lastSavedFcmTokenKey = '';
-    stopAllListeners();
+    clearDataCaches();
+    cachedSessionUid = '';
+    stopAllListeners(true);
     await releaseDeviceLock(user, true);
 
     if(db){
@@ -2165,9 +2375,10 @@ function makeAvatar(name){
 }
 
 function getFriendFromChat(chatDoc){
-  if(!currentUser) return { uid: '', name: 'Friend' };
+  const activeUid = (currentUser && currentUser.uid) || cachedSessionUid;
+  if(!activeUid) return { uid: '', name: 'Friend' };
   const parts = Array.isArray(chatDoc.participants) ? chatDoc.participants : [];
-  const friendUid = parts.find(uid => uid !== currentUser.uid) || '';
+  const friendUid = parts.find(uid => uid !== activeUid) || '';
   const fromMap = chatDoc.usernames && chatDoc.usernames[friendUid];
   const fromUsers = allUsers.find(u => u.uid === friendUid);
   return {
@@ -2195,6 +2406,7 @@ async function resetUnreadCount(pairId){
     }
     if(localChat.unreadCounts[uid] !== 0){
       localChat.unreadCounts[uid] = 0;
+      saveChatsCache(uid, allChats);
       renderChatsList();
     }
   }
@@ -2211,9 +2423,23 @@ async function resetUnreadCount(pairId){
 
 /* ---------- 1. Render My Chats List (WhatsApp style, supports 100+ isolated rooms) ---------- */
 async function renderChatsList(){
-  const mySeq = ++chatsRenderSeq;
+  const activeUid = (currentUser && currentUser.uid) || cachedSessionUid;
+  if(!activeUid) return;
   const getSortTs = (c) => toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt);
   const sorted = [...allChats].sort((a, b) => getSortTs(b) - getSortTs(a));
+
+  const sig = getChatsSignature(sorted, activeUid);
+  if(sig && sig === lastRenderedChatsSig && chatsListEl.childElementCount > 0){
+    if(sorted.length > 0){
+      chatsCountEl.textContent = String(sorted.length);
+      chatsCountEl.style.display = 'inline-flex';
+    } else {
+      chatsCountEl.style.display = 'none';
+    }
+    return;
+  }
+
+  const mySeq = ++chatsRenderSeq;
 
   if(sorted.length > 0){
     chatsCountEl.textContent = String(sorted.length);
@@ -2223,6 +2449,7 @@ async function renderChatsList(){
   }
 
   if(sorted.length === 0){
+    lastRenderedChatsSig = sig;
     chatsListEl.innerHTML = '';
     chatsListEl.appendChild(
       makeEmptyBox(
@@ -2238,13 +2465,16 @@ async function renderChatsList(){
   const fragment = document.createDocumentFragment();
   for(const chatDoc of sorted){
     const friend = getFriendFromChat(chatDoc);
-    const pairId = chatDoc.pairId || getPairId(currentUser.uid, friend.uid);
-    const unreadCount = currentUser ? getUnreadCountForUser(chatDoc, currentUser.uid) : 0;
+    const pairId = chatDoc.pairId || getPairId(activeUid, friend.uid);
+    const unreadCount = getUnreadCountForUser(chatDoc, activeUid);
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'list-item';
-    btn.addEventListener('click', () => openPrivateChat(friend.uid, friend.name));
+    btn.addEventListener('click', () => {
+      if(!currentUser) return;
+      openPrivateChat(friend.uid, friend.name);
+    });
 
     btn.appendChild(makeAvatar(friend.name));
 
@@ -2260,15 +2490,17 @@ async function renderChatsList(){
 
     const hasPlainLast = typeof chatDoc.lastMessage === 'string' && chatDoc.lastMessage.trim().length > 0;
     if(hasPlainLast){
-      sub.textContent = (chatDoc.lastSenderUid === currentUser.uid ? 'You: ' : '') + chatDoc.lastMessage;
-    } else if(chatDoc.lastIv && chatDoc.lastCt){
+      sub.textContent = (chatDoc.lastSenderUid === activeUid ? 'You: ' : '') + chatDoc.lastMessage;
+    } else if(chatDoc.lastIv && chatDoc.lastCt && currentUser){
       try{
         const key = await derivePairKey(pairId);
         const preview = await decryptText(key, chatDoc.lastIv, chatDoc.lastCt);
-        sub.textContent = (chatDoc.lastSenderUid === currentUser.uid ? 'You: ' : '') + preview;
+        sub.textContent = (chatDoc.lastSenderUid === activeUid ? 'You: ' : '') + preview;
       }catch(e){
         sub.textContent = 'Encrypted message';
       }
+    } else if(chatDoc.lastIv && chatDoc.lastCt){
+      sub.textContent = 'Encrypted message';
     } else {
       sub.textContent = 'Say hello to start your private chat';
     }
@@ -2298,25 +2530,33 @@ async function renderChatsList(){
   }
 
   if(mySeq !== chatsRenderSeq) return;
+  lastRenderedChatsSig = sig;
   chatsListEl.innerHTML = '';
   chatsListEl.appendChild(fragment);
 }
 
 /* ---------- 2. Render People Directory & Search ---------- */
 function renderPeopleList(){
-  if(!currentUser) return;
+  const activeUid = (currentUser && currentUser.uid) || cachedSessionUid;
+  if(!activeUid) return;
   const query = peopleSearchEl.value.trim().toLowerCase();
 
   const acceptedPairIds = new Set(allChats.map(c => c.pairId || ''));
   const filtered = allUsers
-    .filter(u => u.uid && u.uid !== currentUser.uid)
+    .filter(u => u.uid && u.uid !== activeUid)
     .filter(u => !query || (u.username || '').toLowerCase().includes(query))
     .sort((a, b) => (a.username || '').localeCompare(b.username || ''));
 
-  peopleListEl.innerHTML = '';
+  const sig = getPeopleSignature(query, activeUid, filtered, acceptedPairIds);
+  if(sig === lastRenderedPeopleSig && peopleListEl.childElementCount > 0){
+    return;
+  }
+  lastRenderedPeopleSig = sig;
+
+  const fragment = document.createDocumentFragment();
 
   if(filtered.length === 0){
-    peopleListEl.appendChild(
+    fragment.appendChild(
       makeEmptyBox(
         query ? 'No matching users' : 'No other users yet',
         query
@@ -2326,11 +2566,13 @@ function renderPeopleList(){
         inviteFriends
       )
     );
+    peopleListEl.innerHTML = '';
+    peopleListEl.appendChild(fragment);
     return;
   }
 
   filtered.forEach(user => {
-    const pairId = getPairId(currentUser.uid, user.uid);
+    const pairId = getPairId(activeUid, user.uid);
     const req = allRequests.get(pairId);
     const isConnected = acceptedPairIds.has(pairId) || (req && req.status === 'accepted');
 
@@ -2358,34 +2600,46 @@ function renderPeopleList(){
       msgBtn.type = 'button';
       msgBtn.className = 'action-btn primary';
       msgBtn.textContent = 'Message';
-      msgBtn.addEventListener('click', () => openPrivateChat(user.uid, user.username));
+      msgBtn.addEventListener('click', () => {
+        if(!currentUser) return;
+        openPrivateChat(user.uid, user.username);
+      });
       actions.appendChild(msgBtn);
-    } else if(req && req.status === 'pending' && req.fromUid === currentUser.uid){
+    } else if(req && req.status === 'pending' && req.fromUid === activeUid){
       const pendBtn = document.createElement('button');
       pendBtn.type = 'button';
       pendBtn.className = 'action-btn pending';
       pendBtn.disabled = true;
       pendBtn.textContent = 'Pending';
       actions.appendChild(pendBtn);
-    } else if(req && req.status === 'pending' && req.toUid === currentUser.uid){
+    } else if(req && req.status === 'pending' && req.toUid === activeUid){
       const acceptBtn = document.createElement('button');
       acceptBtn.type = 'button';
       acceptBtn.className = 'action-btn accent';
       acceptBtn.textContent = 'Accept';
-      acceptBtn.addEventListener('click', () => acceptRequest(req));
+      acceptBtn.addEventListener('click', () => {
+        if(!currentUser) return;
+        acceptRequest(req);
+      });
       actions.appendChild(acceptBtn);
     } else {
       const sendReqBtn = document.createElement('button');
       sendReqBtn.type = 'button';
       sendReqBtn.className = 'action-btn accent';
       sendReqBtn.textContent = 'Send Request';
-      sendReqBtn.addEventListener('click', () => sendChatRequest(user, sendReqBtn));
+      sendReqBtn.addEventListener('click', () => {
+        if(!currentUser) return;
+        sendChatRequest(user, sendReqBtn);
+      });
       actions.appendChild(sendReqBtn);
     }
 
     row.appendChild(actions);
-    peopleListEl.appendChild(row);
+    fragment.appendChild(row);
   });
+
+  peopleListEl.innerHTML = '';
+  peopleListEl.appendChild(fragment);
 }
 
 peopleSearchEl.addEventListener('input', renderPeopleList);
@@ -2396,8 +2650,10 @@ const REFRESH_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCo
 async function loadPeopleOnce(forceServer){
   if(!db || peopleLoading) return;
   peopleLoading = true;
-  refreshPeopleBtn.disabled = true;
-  refreshPeopleBtn.textContent = 'Loading...';
+  if(forceServer){
+    refreshPeopleBtn.disabled = true;
+    refreshPeopleBtn.textContent = 'Loading...';
+  }
   try{
     const usersQuery = db.collection('users').limit(30);
     let snap;
@@ -2412,6 +2668,7 @@ async function loadPeopleOnce(forceServer){
     }
     allUsers = snap.docs.map(d => d.data());
     peopleLoadedOnce = true;
+    saveUsersCache(allUsers);
     renderPeopleList();
     renderChatsList();
     if(forceServer){
@@ -2424,8 +2681,10 @@ async function loadPeopleOnce(forceServer){
     }
   }finally{
     peopleLoading = false;
-    refreshPeopleBtn.disabled = false;
-    refreshPeopleBtn.innerHTML = REFRESH_ICON_SVG + 'Refresh';
+    if(forceServer){
+      refreshPeopleBtn.disabled = false;
+      refreshPeopleBtn.innerHTML = REFRESH_ICON_SVG + 'Refresh';
+    }
   }
 }
 
@@ -2877,8 +3136,21 @@ sendbtn.addEventListener('click', sendMessage);
 
 /* ---------- start real-time listeners after login ---------- */
 function startHomeListeners(user){
-  stopAllListeners();
+  stopAllListeners(false);
   if(!db || !user) return;
+  cachedSessionUid = user.uid;
+
+  /* Hydrate People and My Chats immediately from localStorage cache before Firestore responds */
+  if(allUsers.length === 0){
+    const cachedUsers = readUsersCache();
+    if(cachedUsers.length > 0) allUsers = cachedUsers;
+  }
+  if(allChats.length === 0){
+    const cachedChats = readChatsCache(user.uid);
+    if(cachedChats.length > 0) allChats = cachedChats;
+  }
+  renderChatsList();
+  renderPeopleList();
 
   /* Real-time Single-Device Session Lock watcher */
   unsubDeviceLock = db.collection('users').doc(user.uid).onSnapshot((snap) => {
@@ -2944,6 +3216,7 @@ function startHomeListeners(user){
         });
       }
       allChats = incomingList;
+      saveChatsCache(user.uid, incomingList);
       renderChatsList();
       renderPeopleList();
     }, (err) => {
@@ -2954,14 +3227,19 @@ function startHomeListeners(user){
 (function init(){
   syncViewportHeight();
 
-  /* Show cached home or login screen instantaneously — never wait on Auth */
+  /* Show cached home, People, and My Chats instantaneously — never wait on Auth or Firestore */
   const cached = readSessionCache();
   if(cached){
+    cachedSessionUid = cached.uid;
     myName = cached.username;
     updateUserUI(myName);
     authScreenEl.style.display = 'none';
     chatScreenEl.style.display = 'none';
     homeScreenEl.style.display = 'flex';
+    allUsers = readUsersCache();
+    allChats = readChatsCache(cached.uid);
+    renderChatsList();
+    renderPeopleList();
   } else {
     homeScreenEl.style.display = 'none';
     chatScreenEl.style.display = 'none';
@@ -2998,8 +3276,10 @@ function startHomeListeners(user){
     } else {
       lastSavedFcmTokenKey = '';
       clearSessionCache();
+      clearDataCaches();
+      cachedSessionUid = '';
       currentUser = null;
-      stopAllListeners();
+      stopAllListeners(true);
       myName = '';
       chatScreenEl.style.display = 'none';
       homeScreenEl.style.display = 'none';
