@@ -1,0 +1,6 @@
+{
+  "name": "Hii App",
+  "description": "Private 1-on-1 encrypted chat app with Android FCM push token syncing, notification queue triggers, and soft in-app message alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

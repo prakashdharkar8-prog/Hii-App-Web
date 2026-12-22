@@ -1,0 +1,2927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#2F4A44">
+<meta name="description" content="Private 1-on-1 encrypted chat app with Android FCM push token syncing, notification queue triggers, and soft in-app message alerts.">
+<meta property="og:title" content="Hii App">
+<meta property="og:description" content="Private 1-on-1 encrypted chat app with Android FCM push token syncing, notification queue triggers, and soft in-app message alerts.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.json">
+<title>Hii App</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232F4A44'/%3E%3Cpath d='M20 30 Q20 22 28 22 L72 22 Q80 22 80 30 L80 56 Q80 64 72 64 L40 64 L26 76 L28 64 Q20 64 20 56 Z' fill='%23F7F1E8'/%3E%3Crect x='42' y='38' width='16' height='13' rx='3' fill='%23D9A441'/%3E%3Cpath d='M45 38 L45 33 Q45 27 50 27 Q55 27 55 33 L55 38' stroke='%23D9A441' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+
+<style>
+  :root{
+    --paper:#F7F1E8;
+    --ink:#2B2320;
+    --pine:#2F4A44;
+    --pine-dark:#243B36;
+    --card:#FFFFFF;
+    --line:#E5DACB;
+    --taupe:#93816F;
+    --marigold:#D9A441;
+    --marigold-dark:#BE8A2E;
+    --danger:#B23B2E;
+    --danger-dark:#932F24;
+    --app-height:100dvh;
+    --app-offset-top:0px;
+    --font-sans:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0;
+    height:100%;
+    overflow:hidden;
+    overscroll-behavior:none;
+    background:var(--paper);
+    font-family:var(--font-sans);
+    color:var(--ink);
+    -webkit-tap-highlight-color:transparent;
+  }
+  #app{
+    max-width:420px; margin:0 auto;
+    height:100vh;
+    height:100dvh;
+    height:var(--app-height, 100dvh);
+    display:flex; flex-direction:column;
+    background:var(--paper);
+    position:fixed;
+    top:var(--app-offset-top, 0px);
+    left:0; right:0;
+    overflow:hidden;
+  }
+
+  /* --- Instagram-style Auth Screen (Login / Sign Up) --- */
+  #authScreen{
+    position:absolute; inset:0; z-index:70;
+    background:var(--pine);
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:22px 24px max(22px, env(safe-area-inset-bottom));
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    color:#fff;
+  }
+  .auth-stack{
+    width:100%; max-width:320px;
+    display:flex; flex-direction:column; gap:12px;
+    margin:auto 0;
+  }
+  .auth-card{
+    background:var(--pine-dark);
+    border:1px solid #446058;
+    border-radius:16px;
+    padding:28px 22px 22px;
+    text-align:center;
+    box-shadow:0 8px 24px rgba(0,0,0,0.16);
+  }
+  .auth-card .logo-mark{
+    width:62px; height:62px; margin-bottom:10px;
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,0.18));
+  }
+  .auth-card h1{
+    font-family:var(--font-sans); font-weight:700; font-size:32px;
+    margin:0 0 4px; letter-spacing:0.2px; color:#fff;
+  }
+  .auth-sub{
+    font-size:12.5px; color:#B9CCC5; margin:0 0 20px; line-height:1.45;
+  }
+  .auth-field{
+    text-align:left; margin-bottom:10px;
+  }
+  .auth-field label{
+    display:block; font-size:11.5px; color:#A9C0B8;
+    margin:0 0 5px 2px; font-weight:500;
+  }
+  .auth-input-wrap{
+    position:relative; display:flex; align-items:center;
+  }
+  .auth-card input[type="text"],
+  .auth-card input[type="password"]{
+    width:100%; padding:13px 14px; border-radius:11px;
+    border:1.5px solid #4C685F; background:#1F3530; color:#fff;
+    font-size:15px; font-family:var(--font-sans); outline:none;
+  }
+  .auth-card input.has-toggle{ padding-right:58px; }
+  .auth-card input::placeholder{ color:#8DA59D; }
+  .auth-card input:focus{ border-color:var(--marigold); }
+  .pw-toggle{
+    position:absolute; right:8px;
+    background:transparent; border:none; color:#CDE6B4;
+    font-size:12px; font-weight:600; font-family:var(--font-sans);
+    padding:6px 8px; cursor:pointer;
+  }
+  .field-hint{
+    font-size:11px; color:#8FA9A0; margin:4px 0 0 2px; line-height:1.35;
+  }
+  .agree-row{
+    display:flex; align-items:flex-start; gap:9px;
+    text-align:left; margin:12px 0 6px;
+    font-size:12px; color:#C9DAD4; line-height:1.45;
+  }
+  .agree-row input[type="checkbox"]{
+    width:17px; height:17px; margin:1px 0 0; flex-shrink:0;
+    accent-color:var(--marigold); cursor:pointer;
+  }
+  .agree-row label{
+    cursor:pointer; user-select:none;
+  }
+  .legal-link{
+    background:none; border:none; padding:0; margin:0;
+    color:var(--marigold); font-family:var(--font-sans);
+    font-size:12px; font-weight:600; text-decoration:underline;
+    cursor:pointer; display:inline;
+  }
+  .legal-link:hover{ color:#E8BC66; }
+  .auth-submit{
+    width:100%; padding:13px; border-radius:11px; border:none;
+    background:var(--marigold); color:#26241C; font-weight:600; font-size:15px;
+    font-family:var(--font-sans); cursor:pointer; margin-top:10px;
+  }
+  .auth-submit:active{ background:var(--marigold-dark); }
+  .auth-submit:disabled{ opacity:0.6; cursor:not-allowed; }
+  .auth-err{
+    color:#FFC9B0; font-size:12px; margin-top:10px; min-height:16px;
+    line-height:1.4;
+  }
+  .switch-device-btn{
+    width:100%; padding:11px 14px; border-radius:11px;
+    border:1.5px solid var(--marigold);
+    background:rgba(217,164,65,0.14); color:#F7F1E8;
+    font-weight:600; font-size:13.5px;
+    font-family:var(--font-sans); cursor:pointer; margin-top:10px;
+  }
+  .switch-device-btn:active{ background:rgba(217,164,65,0.28); }
+  .switch-device-btn:disabled{ opacity:0.6; cursor:not-allowed; }
+  .auth-ok{
+    color:#CDE6B4; font-size:12px; margin-top:8px; min-height:14px;
+    line-height:1.4;
+  }
+  .auth-divider{
+    display:flex; align-items:center; gap:10px;
+    margin:14px 0 4px; color:#8DA59D; font-size:11px;
+    letter-spacing:0.08em; text-transform:uppercase;
+  }
+  .auth-divider::before, .auth-divider::after{
+    content:''; flex:1; height:1px; background:#3F5A52;
+  }
+  .auth-switch-card{
+    background:var(--pine-dark);
+    border:1px solid #446058;
+    border-radius:14px;
+    padding:14px 18px;
+    text-align:center;
+    font-size:13px; color:#D9CEC0;
+  }
+  .auth-switch-btn{
+    background:none; border:none; padding:0; margin-left:4px;
+    color:var(--marigold); font-weight:600; font-size:13px;
+    font-family:var(--font-sans); cursor:pointer;
+  }
+  .auth-legal-footer{
+    text-align:center; font-size:11.5px; color:#8FA9A0;
+    margin-top:2px;
+  }
+
+  /* --- Shared Header --- */
+  header{
+    background:var(--pine); color:#fff;
+    padding:14px 14px 13px 16px; display:flex; align-items:center; gap:10px;
+    flex-shrink:0;
+    box-shadow:0 1px 0 rgba(0,0,0,0.08);
+  }
+  .avatar{
+    width:38px; height:38px; border-radius:50%;
+    background:var(--marigold); color:#26241C;
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-sans); font-weight:700; font-size:16px;
+    flex-shrink:0;
+  }
+  .avatar.sm{
+    width:42px; height:42px; font-size:17px;
+  }
+  .head-text{ flex:1; min-width:0; }
+  .head-text .room{
+    font-family:var(--font-sans); font-weight:700; font-size:18px; line-height:1.2;
+    display:flex; align-items:center; gap:5px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .head-text .status{
+    font-size:11.5px; color:#B9CCC5; margin-top:2px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .status.online{ color:#CDE6B4; }
+  .header-actions{
+    display:flex; align-items:center; gap:6px; flex-shrink:0;
+  }
+  .icon-btn{
+    width:34px; height:34px; border-radius:50%;
+    background:transparent; border:1px solid #4C685F; color:#F7F1E8;
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; flex-shrink:0; padding:0;
+  }
+  .icon-btn:active{ background:rgba(255,255,255,0.1); }
+  .icon-btn svg{ width:17px; height:17px; }
+  .invite-pill-btn{
+    display:inline-flex; align-items:center; gap:5px;
+    padding:7px 11px; border-radius:20px; border:none;
+    background:var(--marigold); color:#26241C;
+    font-size:11.5px; font-weight:600; font-family:var(--font-sans);
+    cursor:pointer; white-space:nowrap; flex-shrink:0;
+  }
+  .invite-pill-btn:active{ background:var(--marigold-dark); }
+  .invite-pill-btn svg{ width:13px; height:13px; }
+
+  /* --- Home Screen (My Chats / People / Requests) --- */
+  #homeScreen{
+    flex:1; min-height:0;
+    display:none; flex-direction:column;
+    background:var(--paper);
+    overflow:hidden;
+  }
+  .tabs-bar{
+    display:grid; grid-template-columns:repeat(3, 1fr);
+    background:var(--pine-dark);
+    padding:4px 8px 0;
+    flex-shrink:0;
+  }
+  .tab-btn{
+    background:transparent; border:none;
+    border-bottom:3px solid transparent;
+    color:#B9CCC5; font-size:13px; font-weight:600;
+    font-family:var(--font-sans);
+    padding:10px 6px 11px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; gap:5px;
+    white-space:nowrap;
+  }
+  .tab-btn.active{
+    color:#FFFFFF;
+    border-bottom-color:var(--marigold);
+  }
+  .tab-count{
+    background:var(--marigold); color:#26241C;
+    font-size:10.5px; font-weight:700;
+    min-width:18px; height:18px; padding:0 5px;
+    border-radius:999px;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-variant-numeric:tabular-nums;
+  }
+  .tab-count.subtle{
+    background:rgba(255,255,255,0.16); color:#F7F1E8;
+  }
+  .tab-panel{
+    flex:1; min-height:0;
+    display:none; flex-direction:column;
+    overflow:hidden;
+  }
+  .tab-panel.active{ display:flex; }
+
+  .search-wrap{
+    padding:12px 14px 10px;
+    background:var(--paper);
+    border-bottom:1px solid var(--line);
+    display:flex; align-items:center; gap:8px;
+    flex-shrink:0;
+  }
+  .search-input{
+    flex:1; min-width:0; padding:10px 14px;
+    border-radius:12px;
+    border:1.5px solid var(--line);
+    background:var(--card);
+    color:var(--ink);
+    font-size:14px; font-family:var(--font-sans);
+    outline:none;
+  }
+  .search-input::placeholder{ color:var(--taupe); }
+  .search-input:focus{ border-color:var(--pine); }
+  .refresh-btn{
+    padding:10px 12px;
+    border-radius:12px;
+    border:1.5px solid var(--line);
+    background:var(--card);
+    color:var(--pine);
+    font-size:12.5px; font-weight:600; font-family:var(--font-sans);
+    cursor:pointer; white-space:nowrap; flex-shrink:0;
+    display:inline-flex; align-items:center; gap:5px;
+  }
+  .refresh-btn:active{ background:#F2E9DC; }
+  .refresh-btn:disabled{ opacity:0.6; cursor:not-allowed; }
+  .refresh-btn svg{ width:14px; height:14px; }
+
+  .list-scroll{
+    flex:1; min-height:0;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    padding:8px 12px max(18px, env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .section-label{
+    font-size:11.5px; font-weight:600; color:var(--taupe);
+    padding:8px 4px 2px;
+    letter-spacing:0.03em;
+  }
+  .list-item{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:11px 13px;
+    display:flex; align-items:center; gap:11px;
+    width:100%; text-align:left;
+    font-family:var(--font-sans);
+  }
+  button.list-item{
+    cursor:pointer;
+  }
+  button.list-item:active{
+    background:#F2E9DC;
+  }
+  .item-body{
+    flex:1; min-width:0;
+  }
+  .item-top{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .item-name{
+    font-size:15px; font-weight:700; color:var(--ink);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .item-meta-right{
+    display:flex; flex-direction:column; align-items:flex-end; justify-content:center;
+    gap:5px; flex-shrink:0; margin-left:4px;
+  }
+  .item-time{
+    font-size:11px; color:var(--taupe);
+    flex-shrink:0; font-variant-numeric:tabular-nums; line-height:1.2;
+  }
+  .item-time.unread{
+    color:#25D366; font-weight:600;
+  }
+  .unread-badge{
+    background:#25D366; color:#FFFFFF;
+    font-size:11px; font-weight:700; line-height:1;
+    min-width:20px; height:20px; padding:0 5px;
+    border-radius:999px;
+    display:inline-flex; align-items:center; justify-content:center;
+    font-variant-numeric:tabular-nums;
+  }
+  .item-sub{
+    font-size:12.5px; color:var(--taupe);
+    margin-top:3px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .item-sub.unread{
+    color:var(--ink); font-weight:500;
+  }
+  .item-actions{
+    display:flex; align-items:center; gap:6px; flex-shrink:0;
+  }
+  .action-btn{
+    padding:7px 12px; border-radius:10px; border:none;
+    font-size:12px; font-weight:600; font-family:var(--font-sans);
+    cursor:pointer; white-space:nowrap;
+  }
+  .action-btn.primary{
+    background:var(--pine); color:#fff;
+  }
+  .action-btn.primary:active{ background:var(--pine-dark); }
+  .action-btn.accent{
+    background:var(--marigold); color:#26241C;
+  }
+  .action-btn.accent:active{ background:var(--marigold-dark); }
+  .action-btn.ghost{
+    background:var(--paper); color:var(--taupe);
+    border:1px solid var(--line);
+  }
+  .action-btn.pending{
+    background:var(--paper); color:var(--taupe);
+    border:1px solid var(--line); cursor:default;
+  }
+  .action-btn.danger-outline{
+    background:#FDF6F5; color:var(--danger);
+    border:1px solid #EBC9C5;
+  }
+  .action-btn:disabled{ opacity:0.6; cursor:not-allowed; }
+
+  .empty-box{
+    margin:auto; text-align:center; color:var(--taupe);
+    font-size:13.5px; padding:36px 26px; line-height:1.58;
+  }
+  .empty-box b{
+    display:block; font-family:var(--font-sans);
+    font-size:19px; color:var(--ink); margin-bottom:6px; font-weight:700;
+  }
+  .empty-box button{
+    margin-top:14px;
+    padding:10px 18px; border-radius:11px; border:none;
+    background:var(--pine); color:#fff;
+    font-size:13px; font-weight:600; font-family:var(--font-sans);
+    cursor:pointer;
+  }
+
+  .invite-banner{
+    margin:10px 12px 2px;
+    padding:11px 13px;
+    border-radius:13px;
+    background:#EFE6D7;
+    border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    flex-shrink:0;
+  }
+  .invite-banner-text{
+    font-size:12px; color:#4A3E36; line-height:1.35;
+  }
+  .invite-banner-text b{
+    color:var(--pine); display:block; font-size:12.5px;
+  }
+
+  /* --- Private 1-on-1 Chat Screen --- */
+  #chatScreen{
+    flex:1; min-height:0;
+    display:none; flex-direction:column;
+    background:var(--paper);
+    overflow:hidden;
+  }
+  #chatErr{
+    display:none;
+    padding:8px 14px;
+    background:#FDF6F5;
+    border-bottom:1px solid #EBC9C5;
+    color:var(--danger);
+    font-size:12px;
+    text-align:center;
+    flex-shrink:0;
+  }
+  #thread{
+    flex:1; min-height:0;
+    overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+    padding:18px 14px 10px;
+    display:flex; flex-direction:column; gap:3px;
+  }
+  .day-divider{
+    align-self:center; background:#EDE3D4; color:var(--taupe);
+    font-size:11.5px; padding:4px 12px; border-radius:20px; margin:12px 0 10px;
+  }
+  .row{ display:flex; margin:3px 0; max-width:100%; }
+  .row.me{ justify-content:flex-end; }
+  .row.them{ justify-content:flex-start; }
+  .bubble{
+    max-width:76%; padding:9px 13px 8px; font-size:15px; line-height:1.42;
+    position:relative; word-wrap:break-word;
+  }
+  .row.them .bubble{
+    background:var(--card); border:1px solid var(--line); color:var(--ink);
+    border-radius:4px 16px 16px 16px;
+  }
+  .row.me .bubble{
+    background:var(--pine); color:#fff;
+    border-radius:16px 4px 16px 16px;
+  }
+  .meta{ font-size:10.5px; margin-top:3px; display:block; text-align:right; }
+  .row.them .meta{ color:var(--taupe); }
+  .row.me .meta{ color:#B9CCC5; }
+  .row.pending .bubble{ opacity:0.84; }
+  #empty{
+    margin:auto; text-align:center; color:var(--taupe); font-size:13.5px;
+    padding:40px 30px; line-height:1.6;
+  }
+  #empty b{ display:block; font-family:var(--font-sans); font-size:19px; color:var(--ink); margin-bottom:6px; font-weight:700;}
+  #empty .lock{ font-size:11.5px; color:#7C9A90; margin-top:10px; display:block; }
+
+  /* --- Composer --- */
+  #composer{
+    flex-shrink:0; display:flex; align-items:flex-end; gap:8px;
+    padding:10px 12px max(10px, env(safe-area-inset-bottom));
+    background:var(--paper); border-top:1px solid var(--line);
+    position:relative; z-index:10;
+  }
+  #textbox{
+    flex:1; resize:none; border:1.5px solid var(--line); background:var(--card);
+    border-radius:20px; padding:11px 16px; font-size:15px; font-family:var(--font-sans);
+    max-height:100px; outline:none; color:var(--ink);
+  }
+  #textbox:focus{ border-color:var(--pine); }
+  #sendbtn{
+    width:42px; height:42px; border-radius:50%; border:none; background:var(--marigold);
+    color:#26241C; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    cursor:pointer;
+  }
+  #sendbtn:active{ background:var(--marigold-dark); }
+  #sendbtn svg{ width:19px; height:19px; }
+  #sendbtn:disabled{ opacity:0.45; }
+
+  /* --- Toast Notification --- */
+  #toast{
+    position:absolute; left:50%; bottom:22px; transform:translateX(-50%);
+    background:var(--pine-dark); color:#fff;
+    border:1px solid #4C685F;
+    font-size:12.5px; font-weight:500;
+    padding:9px 16px; border-radius:999px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.2);
+    z-index:120; pointer-events:none;
+    opacity:0; transition:opacity 0.2s ease;
+    white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis;
+  }
+  #toast.show{ opacity:1; }
+
+  #configWarning{
+    position:fixed; top:0; left:0; right:0; background:#B23B2E; color:#fff;
+    font-size:12px; text-align:center; padding:8px 12px; z-index:999; display:none;
+  }
+
+  /* --- Modals (Account Menu, Delete Confirm, Terms, Privacy) --- */
+  .modal-backdrop{
+    position:absolute; inset:0; z-index:100;
+    background:rgba(24,33,30,0.62);
+    display:none; align-items:center; justify-content:center;
+    padding:20px;
+  }
+  .modal-backdrop.open{ display:flex; }
+  .modal-card{
+    width:100%; max-width:340px; max-height:84%;
+    background:var(--card); color:var(--ink);
+    border:1px solid var(--line);
+    border-radius:16px;
+    display:flex; flex-direction:column;
+    overflow:hidden;
+    box-shadow:0 14px 36px rgba(0,0,0,0.22);
+  }
+  .modal-head{
+    padding:15px 18px;
+    border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    background:var(--paper);
+  }
+  .modal-head h2{
+    margin:0; font-family:var(--font-sans); font-size:19px; font-weight:700;
+    color:var(--pine);
+  }
+  .modal-close{
+    width:30px; height:30px; border-radius:50%;
+    border:1px solid var(--line); background:var(--card);
+    color:var(--ink); font-size:17px; line-height:1;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+  }
+  .modal-body{
+    padding:16px 18px; overflow-y:auto;
+    -webkit-overflow-scrolling:touch;
+    font-size:13px; line-height:1.58; color:#423732;
+  }
+  .modal-body h3{
+    font-size:13px; font-weight:600; color:var(--pine);
+    margin:14px 0 4px;
+  }
+  .modal-body h3:first-child{ margin-top:0; }
+  .modal-body p{ margin:0 0 8px; }
+  .modal-foot{
+    padding:12px 18px; border-top:1px solid var(--line);
+    background:var(--paper); display:flex; gap:8px; justify-content:flex-end;
+  }
+  .btn-primary{
+    padding:10px 16px; border-radius:10px; border:none;
+    background:var(--pine); color:#fff; font-weight:600; font-size:13px;
+    font-family:var(--font-sans); cursor:pointer;
+  }
+  .btn-secondary{
+    padding:10px 14px; border-radius:10px; border:1px solid var(--line);
+    background:var(--card); color:var(--ink); font-weight:500; font-size:13px;
+    font-family:var(--font-sans); cursor:pointer;
+  }
+  .btn-danger{
+    padding:10px 16px; border-radius:10px; border:none;
+    background:var(--danger); color:#fff; font-weight:600; font-size:13px;
+    font-family:var(--font-sans); cursor:pointer;
+  }
+  .btn-danger:active{ background:var(--danger-dark); }
+  .btn-danger:disabled{ opacity:0.6; cursor:not-allowed; }
+  .menu-profile{
+    display:flex; align-items:center; gap:12px;
+    padding:12px; border-radius:12px; background:var(--paper);
+    border:1px solid var(--line); margin-bottom:14px;
+  }
+  .menu-profile-info{ min-width:0; }
+  .menu-username{
+    font-weight:600; font-size:15px; color:var(--pine);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  }
+  .menu-sub{ font-size:11.5px; color:var(--taupe); margin-top:2px; }
+  .menu-list{
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .menu-item{
+    width:100%; text-align:left;
+    padding:11px 14px; border-radius:10px;
+    border:1px solid var(--line); background:var(--card);
+    color:var(--ink); font-size:13.5px; font-weight:500;
+    font-family:var(--font-sans); cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .menu-item:active{ background:var(--paper); }
+  .menu-item.logout{
+    color:var(--pine); font-weight:600; background:var(--paper);
+  }
+  .menu-item.danger{
+    color:var(--danger); border-color:#EBC9C5; background:#FDF6F5; font-weight:600;
+  }
+  .modal-input{
+    width:100%; padding:11px 13px; border-radius:10px;
+    border:1.5px solid var(--line); background:var(--card); color:var(--ink);
+    font-size:14px; font-family:var(--font-sans); outline:none;
+    margin-top:8px;
+  }
+  .modal-input:focus{ border-color:var(--danger); }
+  .modal-err{
+    color:var(--danger); font-size:12px; margin-top:8px; min-height:14px; line-height:1.4;
+  }
+</style>
+</head>
+<body>
+
+<div id="configWarning">⚠️ Firebase config is not set yet — check the HOW-TO guide below and paste your config (FIREBASE_CONFIG at the top of the script).</div>
+
+<div id="app">
+
+  <!-- Instagram-Style Login / Sign Up Screen -->
+  <div id="authScreen">
+    <div class="auth-stack">
+      <div class="auth-card">
+        <svg class="logo-mark" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <rect width="100" height="100" rx="22" fill="#2F4A44"/>
+          <path d="M20 30 Q20 22 28 22 L72 22 Q80 22 80 30 L80 56 Q80 64 72 64 L40 64 L26 76 L28 64 Q20 64 20 56 Z" fill="#F7F1E8"/>
+          <rect x="42" y="38" width="16" height="13" rx="3" fill="#D9A441"/>
+          <path d="M45 38 L45 33 Q45 27 50 27 Q55 27 55 33 L55 38" stroke="#D9A441" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        </svg>
+        <h1>Hii App</h1>
+        <p class="auth-sub" id="authSubtitle">Sign in with your username to continue</p>
+
+        <form id="authForm" autocomplete="on" novalidate>
+          <div class="auth-field">
+            <label for="authUsername">Username</label>
+            <input id="authUsername" type="text" placeholder="Enter your username" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username">
+            <div class="field-hint" id="usernameHint" style="display:none;">3–20 letters, numbers, dots, or underscores</div>
+          </div>
+
+          <div class="auth-field">
+            <label for="authPassword">Password</label>
+            <div class="auth-input-wrap">
+              <input id="authPassword" class="has-toggle" type="password" placeholder="Enter your password" autocomplete="current-password">
+              <button type="button" class="pw-toggle" id="pwToggleBtn" aria-label="Show password">Show</button>
+            </div>
+            <div class="field-hint" id="passwordHint" style="display:none;">At least 6 characters</div>
+          </div>
+
+          <div class="agree-row" id="agreeRow" style="display:none;">
+            <input type="checkbox" id="termsCheckbox">
+            <label for="termsCheckbox">
+              I agree to the
+              <button type="button" class="legal-link" id="openTermsLink">Terms &amp; Conditions</button>
+              and
+              <button type="button" class="legal-link" id="openPrivacyLink">Privacy Policy</button>
+            </label>
+          </div>
+
+          <button type="submit" class="auth-submit" id="authSubmitBtn">Log In</button>
+        </form>
+
+        <div class="auth-err" id="authErr" role="alert"></div>
+        <button type="button" class="switch-device-btn" id="switchDeviceBtn" style="display:none;">Logout Old Phone &amp; Login Here</button>
+        <div class="auth-ok" id="authOk" role="status"></div>
+
+        <div class="auth-divider">Private &amp; Encrypted</div>
+      </div>
+
+      <div class="auth-switch-card">
+        <span id="authSwitchText">Don't have an account?</span>
+        <button type="button" class="auth-switch-btn" id="authSwitchBtn">Sign Up</button>
+      </div>
+
+      <div class="auth-legal-footer">
+        <button type="button" class="legal-link" id="footerTermsLink">Terms &amp; Conditions</button>
+        <span> · </span>
+        <button type="button" class="legal-link" id="footerPrivacyLink">Privacy Policy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home Screen: My Chats, People & Requests -->
+  <div id="homeScreen">
+    <header>
+      <div class="avatar" id="homeAvatarInitial">?</div>
+      <div class="head-text">
+        <div class="room">Hii App</div>
+        <div class="status online" id="homeStatusLine">@user</div>
+      </div>
+      <div class="header-actions">
+        <button id="inviteFriendsBtn" type="button" class="invite-pill-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="18" cy="5" r="3"/>
+            <circle cx="6" cy="12" r="3"/>
+            <circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          Invite Friends
+        </button>
+        <button id="homeMenuBtn" type="button" class="icon-btn" aria-label="Account and settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="tabs-bar" role="tablist">
+      <button type="button" role="tab" class="tab-btn active" data-tab="chats" aria-selected="true">
+        <span>My Chats</span>
+        <span class="tab-count subtle" id="chatsCount" style="display:none;">0</span>
+      </button>
+      <button type="button" role="tab" class="tab-btn" data-tab="people" aria-selected="false">
+        <span>People</span>
+      </button>
+      <button type="button" role="tab" class="tab-btn" data-tab="requests" aria-selected="false">
+        <span>Requests</span>
+        <span class="tab-count" id="requestsCount" style="display:none;">0</span>
+      </button>
+    </div>
+
+    <!-- Tab 1: My Chats (100+ isolated 1-on-1 private conversations) -->
+    <div id="tabChats" class="tab-panel active">
+      <div class="invite-banner">
+        <div class="invite-banner-text">
+          <b>Private 1-on-1 Chats</b>
+          Share Hii App via WhatsApp or SMS to chat privately with friends.
+        </div>
+        <button type="button" class="action-btn accent" id="bannerInviteBtn">Invite</button>
+      </div>
+      <div class="list-scroll" id="chatsList">
+        <div class="empty-box">
+          <b>No private chats yet</b>
+          Find friends in People and send a chat request to start a private 1-on-1 conversation.
+          <button type="button" id="goPeopleBtn">Find People</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: People Directory & Search -->
+    <div id="tabPeople" class="tab-panel">
+      <div class="search-wrap">
+        <input id="peopleSearch" class="search-input" type="search" placeholder="Search registered users by username..." autocomplete="off">
+        <button type="button" id="refreshPeopleBtn" class="refresh-btn" aria-label="Refresh people list">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+          </svg>Refresh
+        </button>
+      </div>
+      <div class="list-scroll" id="peopleList">
+        <div class="empty-box"><b>Loading people...</b>Checking registered Hii App users.</div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Incoming & Sent Requests -->
+    <div id="tabRequests" class="tab-panel">
+      <div class="list-scroll" id="requestsList">
+        <div class="empty-box"><b>No requests right now</b>Incoming and sent chat requests will appear here.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Private 1-on-1 Chat Screen -->
+  <div id="chatScreen">
+    <header>
+      <button id="backBtn" type="button" class="icon-btn" aria-label="Back to My Chats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+      <div class="avatar" id="chatFriendAvatar">?</div>
+      <div class="head-text">
+        <div class="room" id="chatFriendName">Friend</div>
+        <div class="status online" id="chatStatusLine">Private 1-on-1 encrypted chat</div>
+      </div>
+      <div class="header-actions">
+        <button id="chatMenuBtn" type="button" class="icon-btn" aria-label="Account and settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>
+            <circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="chatErr" role="alert"></div>
+
+    <div id="thread"><div id="empty"><b>No messages yet</b>Send the first private message to start your 1-on-1 chat.<span class="lock">🔒 Only you and this friend can access this conversation</span></div></div>
+
+    <div id="composer">
+      <textarea id="textbox" rows="1" placeholder="Type a private message..."></textarea>
+      <button id="sendbtn" disabled>
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M3 11L21 3L13 21L11 13L3 11Z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Account / Settings Menu Modal -->
+  <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="accountModalTitle">Account &amp; Settings</h2>
+        <button type="button" class="modal-close" data-close-modal="accountModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="menu-profile">
+          <div class="avatar" id="menuAvatar">?</div>
+          <div class="menu-profile-info">
+            <div class="menu-username" id="menuUsername">@user</div>
+            <div class="menu-sub">Signed in to Hii App</div>
+          </div>
+        </div>
+        <div class="menu-list">
+          <button type="button" class="menu-item" id="menuInviteBtn">
+            <span>Invite Friends</span><span>↗</span>
+          </button>
+          <button type="button" class="menu-item" id="menuTermsBtn">
+            <span>Terms &amp; Conditions</span><span>›</span>
+          </button>
+          <button type="button" class="menu-item" id="menuPrivacyBtn">
+            <span>Privacy Policy</span><span>›</span>
+          </button>
+          <button type="button" class="menu-item logout" id="logoutBtn">
+            <span>Log Out</span><span>→</span>
+          </button>
+          <button type="button" class="menu-item danger" id="openDeleteBtn">
+            <span>Delete Account</span><span>×</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete Account Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="deleteModalTitle">Delete Account</h2>
+        <button type="button" class="modal-close" data-close-modal="deleteModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p>This permanently deletes your Hii App account (<strong id="deleteTargetUser">@user</strong>) and removes your profile from the People directory. This action cannot be undone.</p>
+        <p>For your security, enter your password to confirm account deletion.</p>
+        <input id="deletePasswordInput" class="modal-input" type="password" placeholder="Enter your password" autocomplete="current-password">
+        <div class="modal-err" id="deleteErr" role="alert"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-secondary" data-close-modal="deleteModal">Cancel</button>
+        <button type="button" class="btn-danger" id="confirmDeleteBtn">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Terms & Conditions Modal -->
+  <div class="modal-backdrop" id="termsModal" role="dialog" aria-modal="true" aria-labelledby="termsModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="termsModalTitle">Terms &amp; Conditions</h2>
+        <button type="button" class="modal-close" data-close-modal="termsModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Effective Date:</strong> December 2026</p>
+        <h3>1. Acceptance of Terms</h3>
+        <p>By creating an account or using Hii App, you agree to these Terms &amp; Conditions and our Privacy Policy. If you do not agree, please do not use the app.</p>
+        <h3>2. Your Account &amp; Username</h3>
+        <p>You are responsible for choosing a unique username, keeping your password secure, and all activity performed under your account. Do not impersonate others or use offensive usernames.</p>
+        <h3>3. Private Connections &amp; Acceptable Use</h3>
+        <p>You can only message users after a chat request has been accepted. You agree not to use Hii App for unlawful activities, harassment, threats, spam, or any content that violates the rights or safety of others.</p>
+        <h3>4. Chat Privacy &amp; Encryption</h3>
+        <p>Every accepted connection receives its own isolated 1-on-1 chat room encrypted on your device with AES-GCM before being stored in Cloud Firestore.</p>
+        <h3>5. Account Deletion &amp; Termination</h3>
+        <p>You may permanently delete your account at any time inside the app via Account &amp; Settings → Delete Account. We may suspend accounts that violate these terms.</p>
+        <h3>6. Disclaimer &amp; Updates</h3>
+        <p>Hii App is provided "as is" without warranties of uninterrupted availability. We may update these terms occasionally, and continued use constitutes acceptance of updated terms.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary" data-close-modal="termsModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Privacy Policy Modal -->
+  <div class="modal-backdrop" id="privacyModal" role="dialog" aria-modal="true" aria-labelledby="privacyModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="privacyModalTitle">Privacy Policy</h2>
+        <button type="button" class="modal-close" data-close-modal="privacyModal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Effective Date:</strong> December 2026</p>
+        <h3>1. Information We Collect</h3>
+        <p>Hii App does not ask for your personal email address, phone number, or location. We store only your chosen username, user ID, friend connections, and encrypted password credentials through Firebase Authentication.</p>
+        <h3>2. Isolated 1-on-1 Encrypted Messages</h3>
+        <p>Every accepted pair of friends gets its own separate chat document and unique pair encryption key. Messages are encrypted with AES-GCM on your device before being stored in Cloud Firestore.</p>
+        <h3>3. How We Use Information</h3>
+        <p>Your account information is used strictly to sign you in, prevent duplicate usernames, display your profile in the People directory, manage chat requests, and deliver private messages.</p>
+        <h3>4. Data Storage &amp; Third Parties</h3>
+        <p>Authentication and message delivery are powered by Google Firebase (Firebase Authentication and Cloud Firestore). We do not sell, rent, or share your personal data with advertisers.</p>
+        <h3>5. Data Deletion Rights</h3>
+        <p>You can permanently delete your Hii App account, profile, and username reservation at any time using Account &amp; Settings → Delete Account inside the app.</p>
+        <h3>6. Children's Privacy</h3>
+        <p>Hii App is not intended for children under 13 years of age. If you believe a child has created an account, please request removal via our support channel.</p>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary" data-close-modal="privacyModal">Close</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Zero-delay first paint before external Firebase SDK finishes downloading -->
+<script>
+(function instantBoot(){
+  try{
+    var raw = localStorage.getItem('hii-app-session-cache');
+    var cached = raw ? JSON.parse(raw) : null;
+    if(cached && cached.uid && cached.username){
+      var safeName = String(cached.username);
+      var initial = safeName.charAt(0).toUpperCase();
+      document.getElementById('homeAvatarInitial').textContent = initial;
+      document.getElementById('homeStatusLine').textContent = '@' + safeName;
+      document.getElementById('menuAvatar').textContent = initial;
+      document.getElementById('menuUsername').textContent = '@' + safeName;
+      document.getElementById('deleteTargetUser').textContent = '@' + safeName;
+      document.getElementById('homeScreen').style.display = 'flex';
+      document.getElementById('authScreen').style.display = 'none';
+      return;
+    }
+  }catch(e){}
+  document.getElementById('authScreen').style.display = 'flex';
+})();
+</script>
+
+<!-- Firebase (compat SDK — loaded at end of body so UI paints instantly) -->
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore-compat.js"></script>
+
+<script>
+/* =====================================================================
+   >>> STEP 1: PASTE YOUR OWN FIREBASE CONFIG HERE <<<
+   Firebase Console → Project Settings → General → "Your apps" → Web app
+   ===================================================================== */
+/* =========================================================================
+       PASTE YOUR FIREBASE_CONFIG OBJECT HERE FOR REAL-TIME MESSAGING
+       ========================================================================= */
+    const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAyxdz0d0lHeQCm0QZqHwCZI3r2jlEylWs",
+  authDomain: "hii-app-dc5e8.firebaseapp.com",
+  projectId: "hii-app-dc5e8",
+  storageBucket: "hii-app-dc5e8.firebasestorage.app",
+  messagingSenderId: "670035940049",
+  appId: "1:670035940049:web:a35f6e8be942839be2abf0"
+};
+    /* ========================================================================= */
+/* ===================================================================== */
+
+let firebaseReady = false;
+try{
+  if(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.apiKey.indexOf('PASTE_') === -1){
+    firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseReady = true;
+  } else {
+    document.getElementById('configWarning').style.display = 'block';
+  }
+}catch(e){
+  document.getElementById('configWarning').style.display = 'block';
+  console.error(e);
+}
+const auth = firebaseReady ? firebase.auth() : null;
+const db = firebaseReady ? firebase.firestore() : null;
+
+/* Enable Firestore local disk cache so chats, requests, and users load instantaneously */
+if(db && typeof db.enablePersistence === 'function'){
+  db.enablePersistence({ synchronizeTabs: true }).catch((err) => {
+    if(err && (err.code === 'failed-precondition' || err.code === 'unimplemented')){
+      return;
+    }
+    console.warn('Firestore local cache unavailable:', err);
+  });
+}
+
+/* ---------- username / auth / pair / device-lock / session-cache helpers ---------- */
+const INTERNAL_AUTH_DOMAIN = '@hiiapp.com';
+const USERNAME_PATTERN = /^[a-zA-Z0-9._]{3,20}$/;
+const DEVICE_ID_KEY = 'hii-app-device-id';
+const SESSION_CACHE_KEY = 'hii-app-session-cache';
+const DEVICE_LOCKED_MSG = 'This account is already logged in on another phone.';
+
+function readSessionCache(){
+  try{
+    const raw = localStorage.getItem(SESSION_CACHE_KEY);
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    if(parsed && typeof parsed.uid === 'string' && parsed.uid && typeof parsed.username === 'string' && parsed.username){
+      return { uid: parsed.uid, username: parsed.username };
+    }
+    return null;
+  }catch(e){ return null; }
+}
+function saveSessionCache(uid, username){
+  try{
+    if(uid && username){
+      localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify({ uid, username }));
+    }
+  }catch(e){}
+}
+function clearSessionCache(){
+  try{ localStorage.removeItem(SESSION_CACHE_KEY); }catch(e){}
+}
+
+function getOrCreateDeviceId(){
+  try{
+    let id = localStorage.getItem(DEVICE_ID_KEY);
+    if(!id || id.length < 8){
+      id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : ('dev-' + Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join(''));
+      localStorage.setItem(DEVICE_ID_KEY, id);
+    }
+    return id;
+  }catch(e){
+    if(!window.__hiiFallbackDeviceId){
+      window.__hiiFallbackDeviceId = 'mem-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+    }
+    return window.__hiiFallbackDeviceId;
+  }
+}
+const myDeviceId = getOrCreateDeviceId();
+
+function normalizeUsername(raw){
+  return raw.trim();
+}
+function isValidUsername(name){
+  if(!USERNAME_PATTERN.test(name)) return false;
+  if(name.startsWith('.') || name.endsWith('.') || name.includes('..')) return false;
+  return true;
+}
+function usernameToEmail(name){
+  return name.toLowerCase() + INTERNAL_AUTH_DOMAIN;
+}
+function getDisplayUsername(user){
+  if(!user) return '';
+  if(user.displayName && user.displayName.trim()) return user.displayName.trim();
+  if(user.email) return user.email.split('@')[0];
+  return 'user';
+}
+/* Strictly isolated 1-on-1 room ID for any pair of users */
+function getPairId(uidA, uidB){
+  return [uidA, uidB].sort().join('_');
+}
+function friendlyAuthError(err, mode){
+  const code = (err && err.code) || '';
+  if(code === 'hii/device-locked') return DEVICE_LOCKED_MSG;
+  if(code === 'auth/email-already-in-use') return 'That username is already taken. Please choose a different username or log in.';
+  if(code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return mode === 'signup'
+      ? 'Could not create your account. Please try a different username.'
+      : 'Incorrect username or password. Please try again.';
+  }
+  if(code === 'auth/weak-password') return 'Password must be at least 6 characters.';
+  if(code === 'auth/invalid-email') return 'Username contains invalid characters.';
+  if(code === 'auth/too-many-requests') return 'Too many attempts. Please wait a moment and try again.';
+  if(code === 'auth/network-request-failed') return 'Network error. Please check your internet connection.';
+  if(code === 'auth/operation-not-allowed') return 'Email/Password sign-in is not enabled in Firebase Authentication.';
+  if(code === 'auth/requires-recent-login') return 'Please enter your password again to verify this action.';
+  return 'Something went wrong. Please try again.';
+}
+
+/* ---------- crypto helpers (AES-GCM, unique key derived per pairId) ---------- */
+const STATIC_SALT = new TextEncoder().encode('hi-app-static-salt-v1');
+const pairKeyCache = new Map();
+
+function bufToB64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function b64ToBuf(b64){
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) arr[i] = bin.charCodeAt(i);
+  return arr.buffer;
+}
+async function derivePairKey(pairId){
+  if(pairKeyCache.has(pairId)) return pairKeyCache.get(pairId);
+  const enc = new TextEncoder().encode(pairId);
+  const baseKey = await crypto.subtle.importKey('raw', enc, 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey(
+    { name:'PBKDF2', salt: STATIC_SALT, iterations: 100000, hash:'SHA-256' },
+    baseKey, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']
+  );
+  pairKeyCache.set(pairId, key);
+  return key;
+}
+async function encryptText(key, text){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const enc = new TextEncoder().encode(text);
+  const ct = await crypto.subtle.encrypt({ name:'AES-GCM', iv }, key, enc);
+  return { iv: bufToB64(iv), ct: bufToB64(ct) };
+}
+async function decryptText(key, ivB64, ctB64){
+  const iv = new Uint8Array(b64ToBuf(ivB64));
+  const ct = b64ToBuf(ctB64);
+  const dec = await crypto.subtle.decrypt({ name:'AES-GCM', iv }, key, ct);
+  return new TextDecoder().decode(dec);
+}
+
+/* ---------- app state ---------- */
+let currentUser = null;
+let myName = '';
+let pendingSignupUsername = null;
+let isLoggingIn = false;
+let authFlowInProgress = false;
+let isIntentionalSignOut = false;
+let pendingAuthErrorMsg = '';
+let pendingSwitchCredentials = null;
+let authMode = 'login';
+let activeHomeTab = 'chats';
+
+let allUsers = [];
+let allRequests = new Map(); // pairId -> request doc data
+let allChats = [];           // array of private_chats docs for currentUser
+
+let activeChat = null;       // { pairId, friendUid, friendName, key }
+let lastServerMessages = [];
+let pendingMessages = [];    // optimistic local messages awaiting confirmation
+let peopleLoading = false;
+let peopleLoadedOnce = false;
+let unsubDeviceLock = null;
+let unsubRequests = null;
+let unsubChats = null;
+let unsubMessages = null;
+let toastTimer = null;
+
+/* FCM Push Token & in-app notification state */
+let cachedAndroidFCMToken = '';
+let lastSavedFcmTokenKey = '';
+let fcmTokenPromiseInFlight = false;
+let audioCtx = null;
+let lastNotifySoundAt = 0;
+let activeChatMsgListenerInit = false;
+let chatsListenerInit = false;
+let chatsRenderSeq = 0;
+const lastKnownChatMsgTs = new Map(); // pairId -> lastMessageAt
+
+const $ = (id) => document.getElementById(id);
+const authScreenEl = $('authScreen');
+const authSubtitle = $('authSubtitle');
+const authForm = $('authForm');
+const authUsername = $('authUsername');
+const authPassword = $('authPassword');
+const pwToggleBtn = $('pwToggleBtn');
+const usernameHint = $('usernameHint');
+const passwordHint = $('passwordHint');
+const agreeRow = $('agreeRow');
+const termsCheckbox = $('termsCheckbox');
+const authSubmitBtn = $('authSubmitBtn');
+const authErr = $('authErr');
+const switchDeviceBtn = $('switchDeviceBtn');
+const authOk = $('authOk');
+const authSwitchText = $('authSwitchText');
+const authSwitchBtn = $('authSwitchBtn');
+
+const homeScreenEl = $('homeScreen');
+const homeAvatarInitial = $('homeAvatarInitial');
+const homeStatusLine = $('homeStatusLine');
+const chatsCountEl = $('chatsCount');
+const requestsCountEl = $('requestsCount');
+const chatsListEl = $('chatsList');
+const peopleListEl = $('peopleList');
+const peopleSearchEl = $('peopleSearch');
+const refreshPeopleBtn = $('refreshPeopleBtn');
+const requestsListEl = $('requestsList');
+
+const chatScreenEl = $('chatScreen');
+const backBtn = $('backBtn');
+const chatFriendAvatar = $('chatFriendAvatar');
+const chatFriendName = $('chatFriendName');
+const chatStatusLine = $('chatStatusLine');
+const chatErrEl = $('chatErr');
+const threadEl = $('thread');
+const textbox = $('textbox');
+const sendbtn = $('sendbtn');
+const toastEl = $('toast');
+
+const menuAvatar = $('menuAvatar');
+const menuUsername = $('menuUsername');
+const deleteTargetUser = $('deleteTargetUser');
+const deletePasswordInput = $('deletePasswordInput');
+const deleteErr = $('deleteErr');
+const confirmDeleteBtn = $('confirmDeleteBtn');
+
+const EMPTY_CHAT_HTML = '<div id="empty"><b>No messages yet</b>Send the first private message to start your 1-on-1 chat.<span class="lock">🔒 Only you and this friend can access this conversation</span></div>';
+
+/* ---------- toast ---------- */
+function showToast(msg){
+  toastEl.textContent = msg;
+  toastEl.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+}
+
+/* ---------- Android FCM Push Token helpers ---------- */
+function cleanFcmToken(raw){
+  if(typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : '';
+}
+
+function readWindowFCMToken(){
+  try{
+    return cleanFcmToken(window.AndroidFCMToken);
+  }catch(e){
+    return '';
+  }
+}
+
+function readSyncAndroidFCMToken(){
+  let token = readWindowFCMToken();
+  if(!token && typeof window.getFCMToken === 'function'){
+    try{
+      const result = window.getFCMToken();
+      if(result && typeof result.then === 'function'){
+        result.then((val) => {
+          const resolved = cleanFcmToken(val);
+          if(resolved){
+            cachedAndroidFCMToken = resolved;
+            if(currentUser){
+              saveFCMTokenToProfile(currentUser, resolved, false);
+            }
+          }
+        }).catch(() => {});
+      } else {
+        token = cleanFcmToken(result);
+      }
+    }catch(e){}
+    if(!token){
+      token = readWindowFCMToken();
+    }
+  }
+  if(token){
+    cachedAndroidFCMToken = token;
+  }
+  return token || cachedAndroidFCMToken || '';
+}
+
+async function fetchAndroidFCMToken(){
+  let token = readWindowFCMToken();
+  if(typeof window.getFCMToken === 'function'){
+    try{
+      const result = window.getFCMToken();
+      if(result && typeof result.then === 'function'){
+        const resolved = cleanFcmToken(await result);
+        if(resolved) token = resolved;
+      } else {
+        const direct = cleanFcmToken(result);
+        if(direct) token = direct;
+      }
+    }catch(e){
+      console.warn('window.getFCMToken() error:', e);
+    }
+    if(!token){
+      token = readWindowFCMToken();
+    }
+  }
+  if(token){
+    cachedAndroidFCMToken = token;
+  }
+  return token || cachedAndroidFCMToken || '';
+}
+
+async function saveFCMTokenToProfile(user, tokenOverride, force){
+  if(!db || !user || !user.uid) return;
+  const token = cleanFcmToken(tokenOverride) || readWindowFCMToken() || cachedAndroidFCMToken;
+  if(!token) return;
+  cachedAndroidFCMToken = token;
+  const key = user.uid + ':' + token;
+  if(!force && lastSavedFcmTokenKey === key) return;
+  try{
+    await db.collection('users').doc(user.uid).set({
+      fcmToken: token,
+      updatedAt: Date.now()
+    }, { merge: true });
+    lastSavedFcmTokenKey = key;
+  }catch(e){
+    console.warn('Could not save FCM token:', e);
+  }
+}
+
+async function syncAndroidFCMToken(user, force){
+  if(!user || !db) return;
+  if(fcmTokenPromiseInFlight && !force) return;
+  fcmTokenPromiseInFlight = true;
+  try{
+    const token = await fetchAndroidFCMToken();
+    if(token && currentUser && currentUser.uid === user.uid){
+      await saveFCMTokenToProfile(user, token, force);
+    }
+  }finally{
+    fcmTokenPromiseInFlight = false;
+  }
+}
+
+function handleFcmTokenReady(ev){
+  const evToken = (ev && typeof ev.detail === 'string')
+    ? cleanFcmToken(ev.detail)
+    : (ev && ev.detail && typeof ev.detail.token === 'string' ? cleanFcmToken(ev.detail.token) : '');
+  const token = evToken || readWindowFCMToken();
+  if(token){
+    cachedAndroidFCMToken = token;
+    if(currentUser){
+      saveFCMTokenToProfile(currentUser, token, false);
+    }
+  }
+}
+window.addEventListener('fcmTokenReady', handleFcmTokenReady);
+document.addEventListener('fcmTokenReady', handleFcmTokenReady);
+
+/* ---------- Push notification queue (notifications/{autoId}) ---------- */
+function truncatePreview(text, maxLen){
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if(clean.length <= maxLen) return clean;
+  return clean.slice(0, maxLen - 1) + '…';
+}
+
+async function getRecipientFcmToken(recipientUid){
+  if(!db || !recipientUid) return null;
+  const cachedUser = allUsers.find(u => u && u.uid === recipientUid);
+  const cachedToken = cachedUser ? cleanFcmToken(cachedUser.fcmToken) : '';
+  try{
+    const snap = await db.collection('users').doc(recipientUid).get({ source: 'server' });
+    if(snap.exists){
+      const data = snap.data() || {};
+      return cleanFcmToken(data.fcmToken) || null;
+    }
+    return null;
+  }catch(e){
+    return cachedToken || null;
+  }
+}
+
+async function queueNotification(recipientUid, title, body, type){
+  if(!db || !currentUser || !recipientUid || recipientUid === currentUser.uid) return;
+  try{
+    const toToken = await getRecipientFcmToken(recipientUid);
+    await db.collection('notifications').add({
+      toUid: recipientUid,
+      toToken: toToken || null,
+      title: String(title || 'Hii App'),
+      body: truncatePreview(body, 140),
+      type: type === 'request' ? 'request' : 'message',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      sent: false
+    });
+  }catch(e){
+    console.warn('Could not queue notification:', e);
+  }
+}
+
+/* ---------- Soft in-app notification sound & vibration ---------- */
+function unlockNotificationAudio(){
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtx) return;
+    if(!audioCtx){
+      audioCtx = new AudioCtx();
+    }
+    if(audioCtx.state === 'suspended'){
+      audioCtx.resume().catch(() => {});
+    }
+  }catch(e){}
+}
+document.addEventListener('pointerdown', unlockNotificationAudio, { passive: true });
+document.addEventListener('keydown', unlockNotificationAudio, { passive: true });
+
+function playIncomingMessageFeedback(){
+  const nowMs = Date.now();
+  if(nowMs - lastNotifySoundAt < 450) return;
+  lastNotifySoundAt = nowMs;
+
+  try{
+    if(navigator && typeof navigator.vibrate === 'function'){
+      navigator.vibrate([40, 30, 40]);
+    }
+  }catch(e){}
+
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if(!AudioCtx) return;
+    if(!audioCtx){
+      audioCtx = new AudioCtx();
+    }
+    if(audioCtx.state === 'suspended'){
+      audioCtx.resume().catch(() => {});
+    }
+    if(audioCtx.state !== 'running') return;
+
+    const t = audioCtx.currentTime;
+    const notes = [
+      { freq: 587.33, start: 0, dur: 0.14 },
+      { freq: 880.00, start: 0.10, dur: 0.22 }
+    ];
+    notes.forEach((n) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, t + n.start);
+      gain.gain.setValueAtTime(0.0001, t + n.start);
+      gain.gain.linearRampToValueAtTime(0.09, t + n.start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + n.start + n.dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(t + n.start);
+      osc.stop(t + n.start + n.dur + 0.02);
+    });
+  }catch(e){}
+}
+
+/* ---------- invite friends (navigator.share + copy fallback) ---------- */
+async function inviteFriends(){
+  const originUrl = (window.location.protocol === 'https:' || window.location.protocol === 'http:')
+    ? (window.location.origin + window.location.pathname)
+    : '';
+  const handleNote = myName ? ' (add me: @' + myName + ')' : '';
+  const shareText = 'Join me on Hii App for private 1-on-1 encrypted chats!' + handleNote;
+
+  if(navigator.share){
+    try{
+      const payload = originUrl
+        ? { title: 'Hii App', text: shareText, url: originUrl }
+        : { title: 'Hii App', text: shareText };
+      await navigator.share(payload);
+      return;
+    }catch(err){
+      if(err && err.name === 'AbortError') return;
+    }
+  }
+
+  const copyText = originUrl ? (shareText + ' ' + originUrl) : shareText;
+  try{
+    await navigator.clipboard.writeText(copyText);
+    showToast('Invite link copied! Paste it in WhatsApp or SMS.');
+  }catch(e){
+    const tmp = document.createElement('textarea');
+    tmp.value = copyText;
+    tmp.style.position = 'fixed';
+    tmp.style.opacity = '0';
+    document.body.appendChild(tmp);
+    tmp.select();
+    try{
+      document.execCommand('copy');
+      showToast('Invite link copied! Paste it in WhatsApp or SMS.');
+    }catch(err){
+      showToast('Share Hii App and tell friends to search @' + (myName || 'you'));
+    }
+    document.body.removeChild(tmp);
+  }
+}
+
+$('inviteFriendsBtn').addEventListener('click', inviteFriends);
+$('bannerInviteBtn').addEventListener('click', inviteFriends);
+$('menuInviteBtn').addEventListener('click', () => { closeModal('accountModal'); inviteFriends(); });
+
+/* ---------- modal helpers ---------- */
+function openModal(id){
+  const el = $(id);
+  if(el) el.classList.add('open');
+}
+function closeModal(id){
+  const el = $(id);
+  if(el) el.classList.remove('open');
+}
+document.querySelectorAll('[data-close-modal]').forEach(btn => {
+  btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+});
+document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+  backdrop.addEventListener('click', (e) => {
+    if(e.target === backdrop) backdrop.classList.remove('open');
+  });
+});
+document.addEventListener('keydown', (e) => {
+  if(e.key === 'Escape'){
+    document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+  }
+});
+
+$('openTermsLink').addEventListener('click', () => openModal('termsModal'));
+$('openPrivacyLink').addEventListener('click', () => openModal('privacyModal'));
+$('footerTermsLink').addEventListener('click', () => openModal('termsModal'));
+$('footerPrivacyLink').addEventListener('click', () => openModal('privacyModal'));
+$('menuTermsBtn').addEventListener('click', () => { closeModal('accountModal'); openModal('termsModal'); });
+$('menuPrivacyBtn').addEventListener('click', () => { closeModal('accountModal'); openModal('privacyModal'); });
+$('homeMenuBtn').addEventListener('click', () => openModal('accountModal'));
+$('chatMenuBtn').addEventListener('click', () => openModal('accountModal'));
+
+/* ---------- home tab switching ---------- */
+function switchHomeTab(tab){
+  activeHomeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    const isActive = btn.getAttribute('data-tab') === tab;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+  });
+  $('tabChats').classList.toggle('active', tab === 'chats');
+  $('tabPeople').classList.toggle('active', tab === 'people');
+  $('tabRequests').classList.toggle('active', tab === 'requests');
+  if(tab === 'people' && currentUser && !peopleLoadedOnce && !peopleLoading){
+    loadPeopleOnce(false);
+  }
+}
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchHomeTab(btn.getAttribute('data-tab')));
+});
+$('goPeopleBtn').addEventListener('click', () => switchHomeTab('people'));
+
+/* ---------- auth screen mode switcher & password visibility ---------- */
+function showSwitchDeviceOption(creds){
+  pendingSwitchCredentials = creds || null;
+  switchDeviceBtn.disabled = false;
+  switchDeviceBtn.textContent = 'Logout Old Phone & Login Here';
+  switchDeviceBtn.style.display = creds ? 'block' : 'none';
+}
+
+function hideSwitchDeviceOption(){
+  pendingSwitchCredentials = null;
+  switchDeviceBtn.disabled = false;
+  switchDeviceBtn.textContent = 'Logout Old Phone & Login Here';
+  switchDeviceBtn.style.display = 'none';
+}
+
+function setAuthMode(mode){
+  authMode = mode;
+  authErr.textContent = '';
+  authOk.textContent = '';
+  hideSwitchDeviceOption();
+  if(mode === 'signup'){
+    authSubtitle.textContent = 'Create your private Hii App account';
+    authSubmitBtn.textContent = 'Sign Up';
+    authSwitchText.textContent = 'Have an account?';
+    authSwitchBtn.textContent = 'Log In';
+    agreeRow.style.display = 'flex';
+    usernameHint.style.display = 'block';
+    passwordHint.style.display = 'block';
+    authPassword.setAttribute('autocomplete', 'new-password');
+  } else {
+    authSubtitle.textContent = 'Sign in with your username to continue';
+    authSubmitBtn.textContent = 'Log In';
+    authSwitchText.textContent = "Don't have an account?";
+    authSwitchBtn.textContent = 'Sign Up';
+    agreeRow.style.display = 'none';
+    usernameHint.style.display = 'none';
+    passwordHint.style.display = 'none';
+    authPassword.setAttribute('autocomplete', 'current-password');
+  }
+}
+authSwitchBtn.addEventListener('click', () => {
+  setAuthMode(authMode === 'login' ? 'signup' : 'login');
+  authUsername.focus();
+});
+
+pwToggleBtn.addEventListener('click', () => {
+  const hidden = authPassword.type === 'password';
+  authPassword.type = hidden ? 'text' : 'password';
+  pwToggleBtn.textContent = hidden ? 'Hide' : 'Show';
+  pwToggleBtn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+});
+
+authUsername.addEventListener('input', hideSwitchDeviceOption);
+authPassword.addEventListener('input', hideSwitchDeviceOption);
+
+function updateUserUI(name){
+  const safeName = name || 'user';
+  const initial = safeName.charAt(0).toUpperCase();
+  homeAvatarInitial.textContent = initial;
+  homeStatusLine.textContent = '@' + safeName;
+  menuAvatar.textContent = initial;
+  menuUsername.textContent = '@' + safeName;
+  deleteTargetUser.textContent = '@' + safeName;
+}
+
+/* Atomic single-device lock check & claim inside users/{uid} */
+async function claimDeviceLock(user, name, forceOverride){
+  if(!db || !user) return;
+  const cleanName = name || getDisplayUsername(user);
+  const currentFcmToken = readSyncAndroidFCMToken();
+  const userRef = db.collection('users').doc(user.uid);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(userRef);
+    if(snap.exists && !forceOverride){
+      const data = snap.data() || {};
+      if(data.isLoggedIn === true && data.activeDeviceId && data.activeDeviceId !== myDeviceId){
+        const lockErr = new Error(DEVICE_LOCKED_MSG);
+        lockErr.code = 'hii/device-locked';
+        throw lockErr;
+      }
+    }
+    const payload = {
+      uid: user.uid,
+      username: cleanName,
+      usernameLower: cleanName.toLowerCase(),
+      isLoggedIn: true,
+      activeDeviceId: myDeviceId,
+      updatedAt: Date.now()
+    };
+    if(currentFcmToken){
+      payload.fcmToken = currentFcmToken;
+    }
+    tx.set(userRef, payload, { merge: true });
+  });
+  if(currentFcmToken){
+    lastSavedFcmTokenKey = user.uid + ':' + currentFcmToken;
+  }
+}
+
+async function releaseDeviceLock(user, clearToken){
+  if(!db || !user) return;
+  try{
+    const payload = {
+      isLoggedIn: false,
+      activeDeviceId: null,
+      updatedAt: Date.now()
+    };
+    if(clearToken){
+      payload.fcmToken = null;
+    }
+    await db.collection('users').doc(user.uid).set(payload, { merge: true });
+  }catch(e){
+    console.error('Could not release device lock:', e);
+  }
+}
+
+async function forceSignOutWithMessage(msg){
+  if(isLoggingIn || authFlowInProgress || isIntentionalSignOut) return;
+  isIntentionalSignOut = true;
+  pendingAuthErrorMsg = msg;
+  lastSavedFcmTokenKey = '';
+  clearSessionCache();
+  stopAllListeners();
+  myName = '';
+  chatScreenEl.style.display = 'none';
+  homeScreenEl.style.display = 'none';
+  authScreenEl.style.display = 'flex';
+  if(auth){
+    try{ await auth.signOut(); }catch(e){ console.error(e); }
+  }
+  authErr.textContent = msg;
+  pendingAuthErrorMsg = '';
+  isIntentionalSignOut = false;
+}
+
+function enterAuthenticatedHome(user, name){
+  myName = name || getDisplayUsername(user);
+  hideSwitchDeviceOption();
+  saveSessionCache(user.uid, myName);
+  updateUserUI(myName);
+  authScreenEl.style.display = 'none';
+  chatScreenEl.style.display = 'none';
+  homeScreenEl.style.display = 'flex';
+  switchHomeTab('chats');
+  startHomeListeners(user);
+  syncAndroidFCMToken(user, false);
+  syncViewportHeight();
+}
+
+/* ---------- switch device (logout old phone & login here) ---------- */
+switchDeviceBtn.addEventListener('click', async () => {
+  if(!auth) return;
+  const fallbackUsername = normalizeUsername(authUsername.value);
+  const fallbackPassword = authPassword.value;
+  const creds = pendingSwitchCredentials || (
+    fallbackUsername && fallbackPassword
+      ? { username: fallbackUsername, email: usernameToEmail(fallbackUsername), password: fallbackPassword }
+      : null
+  );
+
+  if(!creds || !creds.email || !creds.password){
+    hideSwitchDeviceOption();
+    authErr.textContent = 'Please enter your username and password again to switch devices.';
+    authPassword.focus();
+    return;
+  }
+
+  authErr.textContent = '';
+  authOk.textContent = '';
+  pendingAuthErrorMsg = '';
+  switchDeviceBtn.disabled = true;
+  switchDeviceBtn.textContent = 'Switching device...';
+  authSubmitBtn.disabled = true;
+  isLoggingIn = true;
+  authFlowInProgress = true;
+
+  try{
+    const cred = await auth.signInWithEmailAndPassword(creds.email, creds.password);
+    const displayName = getDisplayUsername(cred.user);
+    await claimDeviceLock(cred.user, displayName, true);
+    currentUser = cred.user;
+    authPassword.value = '';
+    hideSwitchDeviceOption();
+    isLoggingIn = false;
+    authFlowInProgress = false;
+    enterAuthenticatedHome(cred.user, displayName);
+    syncAndroidFCMToken(cred.user, true);
+    showToast('Switched to this device. Old phone logged out.');
+  }catch(err){
+    authErr.textContent = friendlyAuthError(err, 'login');
+    switchDeviceBtn.disabled = false;
+    switchDeviceBtn.textContent = 'Logout Old Phone & Login Here';
+    chatScreenEl.style.display = 'none';
+    homeScreenEl.style.display = 'none';
+    authScreenEl.style.display = 'flex';
+  }finally{
+    isLoggingIn = false;
+    authFlowInProgress = false;
+    authSubmitBtn.disabled = false;
+    authSubmitBtn.textContent = authMode === 'signup' ? 'Sign Up' : 'Log In';
+  }
+});
+
+/* ---------- login / sign up submit ---------- */
+authForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  authErr.textContent = '';
+  authOk.textContent = '';
+  pendingAuthErrorMsg = '';
+  hideSwitchDeviceOption();
+
+  const username = normalizeUsername(authUsername.value);
+  const password = authPassword.value;
+
+  if(!username){
+    authErr.textContent = 'Please enter your username.';
+    authUsername.focus();
+    return;
+  }
+  if(!isValidUsername(username)){
+    authErr.textContent = 'Username must be 3–20 characters using only letters, numbers, dots, or underscores.';
+    authUsername.focus();
+    return;
+  }
+  if(!password){
+    authErr.textContent = 'Please enter your password.';
+    authPassword.focus();
+    return;
+  }
+  if(authMode === 'signup'){
+    if(password.length < 6){
+      authErr.textContent = 'Password must be at least 6 characters.';
+      authPassword.focus();
+      return;
+    }
+    if(!termsCheckbox.checked){
+      authErr.textContent = 'Please agree to the Terms & Conditions and Privacy Policy to continue.';
+      return;
+    }
+  }
+  if(!auth){
+    authErr.textContent = 'Firebase is not configured yet.';
+    return;
+  }
+
+  const internalEmail = usernameToEmail(username);
+  authSubmitBtn.disabled = true;
+  authSubmitBtn.textContent = authMode === 'signup' ? 'Creating account...' : 'Logging in...';
+  isLoggingIn = true;
+  authFlowInProgress = true;
+
+  try{
+    if(authMode === 'signup'){
+      pendingSignupUsername = username;
+      const cred = await auth.createUserWithEmailAndPassword(internalEmail, password);
+      await cred.user.updateProfile({ displayName: username });
+      pendingSignupUsername = null;
+      await claimDeviceLock(cred.user, username);
+      if(db){
+        try{
+          await db.collection('usernames').doc(username.toLowerCase()).set({
+            uid: cred.user.uid,
+            username: username,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }catch(regErr){ /* Auth enforces uniqueness */ }
+      }
+      currentUser = cred.user;
+      authPassword.value = '';
+      termsCheckbox.checked = false;
+      isLoggingIn = false;
+      authFlowInProgress = false;
+      enterAuthenticatedHome(cred.user, username);
+      syncAndroidFCMToken(cred.user, true);
+    } else {
+      const cred = await auth.signInWithEmailAndPassword(internalEmail, password);
+      const displayName = getDisplayUsername(cred.user);
+      try{
+        await claimDeviceLock(cred.user, displayName, false);
+      }catch(lockErr){
+        if(lockErr && lockErr.code === 'hii/device-locked'){
+          showSwitchDeviceOption({ username, email: internalEmail, password });
+        }
+        pendingAuthErrorMsg = friendlyAuthError(lockErr, 'login');
+        isIntentionalSignOut = true;
+        try{ await auth.signOut(); }finally{ isIntentionalSignOut = false; }
+        throw lockErr;
+      }
+      currentUser = cred.user;
+      authPassword.value = '';
+      hideSwitchDeviceOption();
+      isLoggingIn = false;
+      authFlowInProgress = false;
+      enterAuthenticatedHome(cred.user, displayName);
+      syncAndroidFCMToken(cred.user, true);
+    }
+  }catch(err){
+    pendingSignupUsername = null;
+    authErr.textContent = friendlyAuthError(err, authMode);
+    if(!(err && err.code === 'hii/device-locked')){
+      hideSwitchDeviceOption();
+    }
+    pendingAuthErrorMsg = '';
+    chatScreenEl.style.display = 'none';
+    homeScreenEl.style.display = 'none';
+    authScreenEl.style.display = 'flex';
+  }finally{
+    isLoggingIn = false;
+    authFlowInProgress = false;
+    authSubmitBtn.disabled = false;
+    authSubmitBtn.textContent = authMode === 'signup' ? 'Sign Up' : 'Log In';
+  }
+});
+
+/* ---------- listeners cleanup ---------- */
+function stopActiveChat(){
+  if(unsubMessages){
+    unsubMessages();
+    unsubMessages = null;
+  }
+  activeChat = null;
+  activeChatMsgListenerInit = false;
+  lastServerMessages = [];
+  pendingMessages = [];
+  textbox.value = '';
+  textbox.style.height = 'auto';
+  sendbtn.disabled = true;
+  showChatError('');
+  threadEl.innerHTML = EMPTY_CHAT_HTML;
+}
+
+function stopAllListeners(){
+  stopActiveChat();
+  if(unsubDeviceLock){ unsubDeviceLock(); unsubDeviceLock = null; }
+  if(unsubRequests){ unsubRequests(); unsubRequests = null; }
+  if(unsubChats){ unsubChats(); unsubChats = null; }
+  chatsListenerInit = false;
+  lastKnownChatMsgTs.clear();
+  allUsers = [];
+  peopleLoadedOnce = false;
+  peopleLoading = false;
+  allRequests = new Map();
+  allChats = [];
+  pairKeyCache.clear();
+}
+
+/* ---------- logout & account deletion ---------- */
+$('logoutBtn').addEventListener('click', async () => {
+  closeModal('accountModal');
+  isIntentionalSignOut = true;
+  const userToUnlock = auth && auth.currentUser;
+  lastSavedFcmTokenKey = '';
+  clearSessionCache();
+  stopAllListeners();
+  myName = '';
+  chatScreenEl.style.display = 'none';
+  homeScreenEl.style.display = 'none';
+  authScreenEl.style.display = 'flex';
+  if(userToUnlock){
+    await releaseDeviceLock(userToUnlock, true);
+  }
+  if(auth){
+    try{ await auth.signOut(); }catch(e){ console.error(e); }
+  }
+  isIntentionalSignOut = false;
+});
+
+$('openDeleteBtn').addEventListener('click', () => {
+  closeModal('accountModal');
+  deletePasswordInput.value = '';
+  deleteErr.textContent = '';
+  openModal('deleteModal');
+  setTimeout(() => deletePasswordInput.focus(), 100);
+});
+
+confirmDeleteBtn.addEventListener('click', async () => {
+  if(!auth || !auth.currentUser) return;
+  const pwd = deletePasswordInput.value;
+  deleteErr.textContent = '';
+
+  if(!pwd){
+    deleteErr.textContent = 'Please enter your password to confirm deletion.';
+    deletePasswordInput.focus();
+    return;
+  }
+
+  const user = auth.currentUser;
+  const unameLower = (myName || getDisplayUsername(user)).toLowerCase();
+  confirmDeleteBtn.disabled = true;
+  confirmDeleteBtn.textContent = 'Deleting...';
+
+  try{
+    const credential = firebase.auth.EmailAuthProvider.credential(user.email, pwd);
+    await user.reauthenticateWithCredential(credential);
+
+    isIntentionalSignOut = true;
+    lastSavedFcmTokenKey = '';
+    stopAllListeners();
+    await releaseDeviceLock(user, true);
+
+    if(db){
+      try{ await db.collection('users').doc(user.uid).delete(); }catch(e){}
+      if(unameLower){
+        try{ await db.collection('usernames').doc(unameLower).delete(); }catch(e){}
+      }
+    }
+
+    try{ localStorage.removeItem('hi-app-my-name'); }catch(e){}
+    clearSessionCache();
+    await user.delete();
+    isIntentionalSignOut = false;
+
+    closeModal('deleteModal');
+    setAuthMode('login');
+    authUsername.value = '';
+    authPassword.value = '';
+    authOk.textContent = 'Your account has been permanently deleted.';
+  }catch(err){
+    isIntentionalSignOut = false;
+    deleteErr.textContent = friendlyAuthError(err, 'login');
+  }finally{
+    confirmDeleteBtn.disabled = false;
+    confirmDeleteBtn.textContent = 'Delete Permanently';
+  }
+});
+
+/* ---------- mobile keyboard & dynamic viewport handling ---------- */
+function scrollToBottom(){
+  if(threadEl && chatScreenEl.style.display === 'flex'){
+    threadEl.scrollTop = threadEl.scrollHeight;
+  }
+}
+
+function syncViewportHeight(){
+  const vv = window.visualViewport;
+  if(vv){
+    document.documentElement.style.setProperty('--app-height', vv.height + 'px');
+    document.documentElement.style.setProperty('--app-offset-top', vv.offsetTop + 'px');
+    if(window.scrollY !== 0) window.scrollTo(0, 0);
+  } else {
+    document.documentElement.style.setProperty('--app-height', window.innerHeight + 'px');
+    document.documentElement.style.setProperty('--app-offset-top', '0px');
+  }
+  requestAnimationFrame(scrollToBottom);
+}
+
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize', syncViewportHeight);
+  window.visualViewport.addEventListener('scroll', syncViewportHeight);
+}
+window.addEventListener('resize', syncViewportHeight);
+window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 150));
+
+/* ---------- time formatters ---------- */
+function fmtTime(ts){
+  const d = new Date(ts);
+  let h = d.getHours(), m = d.getMinutes();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12; if(h===0) h = 12;
+  return h + ':' + String(m).padStart(2,'0') + ' ' + ampm;
+}
+function toEpochMs(val){
+  if(!val) return 0;
+  if(typeof val === 'number') return val;
+  if(typeof val.toMillis === 'function') return val.toMillis();
+  if(typeof val.seconds === 'number') return val.seconds * 1000;
+  return 0;
+}
+function fmtListTime(ts){
+  const ms = toEpochMs(ts);
+  if(!ms) return '';
+  const d = new Date(ms);
+  const today = new Date();
+  const y = new Date(); y.setDate(today.getDate()-1);
+  if(d.toDateString() === today.toDateString()) return fmtTime(ms);
+  if(d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+}
+function fmtDay(ts){
+  const d = new Date(ts);
+  const today = new Date();
+  const y = new Date(); y.setDate(today.getDate()-1);
+  const sameDay = (a,b)=>a.toDateString()===b.toDateString();
+  if(sameDay(d, today)) return 'Today';
+  if(sameDay(d, y)) return 'Yesterday';
+  return d.toLocaleDateString('en-US', {day:'numeric', month:'long'});
+}
+
+function showChatError(msg){
+  if(!msg){
+    chatErrEl.style.display = 'none';
+    chatErrEl.textContent = '';
+  } else {
+    chatErrEl.textContent = msg;
+    chatErrEl.style.display = 'block';
+  }
+}
+
+/* ---------- rendering helpers (safe textContent bindings) ---------- */
+function makeEmptyBox(title, body, btnLabel, onBtnClick){
+  const box = document.createElement('div');
+  box.className = 'empty-box';
+  const b = document.createElement('b');
+  b.textContent = title;
+  box.appendChild(b);
+  box.appendChild(document.createTextNode(body));
+  if(btnLabel && onBtnClick){
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = btnLabel;
+    btn.addEventListener('click', onBtnClick);
+    box.appendChild(btn);
+  }
+  return box;
+}
+
+function makeAvatar(name){
+  const av = document.createElement('div');
+  av.className = 'avatar sm';
+  av.textContent = (name || '?').charAt(0).toUpperCase();
+  return av;
+}
+
+function getFriendFromChat(chatDoc){
+  if(!currentUser) return { uid: '', name: 'Friend' };
+  const parts = Array.isArray(chatDoc.participants) ? chatDoc.participants : [];
+  const friendUid = parts.find(uid => uid !== currentUser.uid) || '';
+  const fromMap = chatDoc.usernames && chatDoc.usernames[friendUid];
+  const fromUsers = allUsers.find(u => u.uid === friendUid);
+  return {
+    uid: friendUid,
+    name: fromMap || (fromUsers && fromUsers.username) || 'Friend'
+  };
+}
+
+/* ---------- unread message count helpers ---------- */
+function getUnreadCountForUser(chatDoc, uid){
+  if(!chatDoc || !uid) return 0;
+  const counts = chatDoc.unreadCounts;
+  if(!counts || typeof counts !== 'object') return 0;
+  const val = Number(counts[uid]);
+  return Number.isFinite(val) && val > 0 ? Math.floor(val) : 0;
+}
+
+async function resetUnreadCount(pairId){
+  if(!db || !currentUser || !pairId) return;
+  const uid = currentUser.uid;
+  const localChat = allChats.find(c => (c.pairId || '') === pairId);
+  if(localChat){
+    if(!localChat.unreadCounts || typeof localChat.unreadCounts !== 'object'){
+      localChat.unreadCounts = {};
+    }
+    if(localChat.unreadCounts[uid] !== 0){
+      localChat.unreadCounts[uid] = 0;
+      renderChatsList();
+    }
+  }
+  try{
+    const resetMap = {};
+    resetMap[uid] = 0;
+    await db.collection('private_chats').doc(pairId).set({
+      unreadCounts: resetMap
+    }, { merge: true });
+  }catch(e){
+    console.warn('Could not reset unread count:', e);
+  }
+}
+
+/* ---------- 1. Render My Chats List (WhatsApp style, supports 100+ isolated rooms) ---------- */
+async function renderChatsList(){
+  const mySeq = ++chatsRenderSeq;
+  const getSortTs = (c) => toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt);
+  const sorted = [...allChats].sort((a, b) => getSortTs(b) - getSortTs(a));
+
+  if(sorted.length > 0){
+    chatsCountEl.textContent = String(sorted.length);
+    chatsCountEl.style.display = 'inline-flex';
+  } else {
+    chatsCountEl.style.display = 'none';
+  }
+
+  if(sorted.length === 0){
+    chatsListEl.innerHTML = '';
+    chatsListEl.appendChild(
+      makeEmptyBox(
+        'No private chats yet',
+        'Find registered users in People and send a chat request to start a private 1-on-1 conversation.',
+        'Find People',
+        () => switchHomeTab('people')
+      )
+    );
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for(const chatDoc of sorted){
+    const friend = getFriendFromChat(chatDoc);
+    const pairId = chatDoc.pairId || getPairId(currentUser.uid, friend.uid);
+    const unreadCount = currentUser ? getUnreadCountForUser(chatDoc, currentUser.uid) : 0;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'list-item';
+    btn.addEventListener('click', () => openPrivateChat(friend.uid, friend.name));
+
+    btn.appendChild(makeAvatar(friend.name));
+
+    const body = document.createElement('div');
+    body.className = 'item-body';
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'item-name';
+    nameEl.textContent = friend.name;
+
+    const sub = document.createElement('div');
+    sub.className = 'item-sub' + (unreadCount > 0 ? ' unread' : '');
+
+    const hasPlainLast = typeof chatDoc.lastMessage === 'string' && chatDoc.lastMessage.trim().length > 0;
+    if(hasPlainLast){
+      sub.textContent = (chatDoc.lastSenderUid === currentUser.uid ? 'You: ' : '') + chatDoc.lastMessage;
+    } else if(chatDoc.lastIv && chatDoc.lastCt){
+      try{
+        const key = await derivePairKey(pairId);
+        const preview = await decryptText(key, chatDoc.lastIv, chatDoc.lastCt);
+        sub.textContent = (chatDoc.lastSenderUid === currentUser.uid ? 'You: ' : '') + preview;
+      }catch(e){
+        sub.textContent = 'Encrypted message';
+      }
+    } else {
+      sub.textContent = 'Say hello to start your private chat';
+    }
+
+    body.appendChild(nameEl);
+    body.appendChild(sub);
+
+    const rightMeta = document.createElement('div');
+    rightMeta.className = 'item-meta-right';
+
+    const timeEl = document.createElement('div');
+    timeEl.className = 'item-time' + (unreadCount > 0 ? ' unread' : '');
+    timeEl.textContent = fmtListTime(chatDoc.lastMessageTime || chatDoc.lastMessageAt || chatDoc.createdAt);
+    rightMeta.appendChild(timeEl);
+
+    if(unreadCount > 0){
+      const badge = document.createElement('span');
+      badge.className = 'unread-badge';
+      badge.textContent = String(unreadCount);
+      badge.setAttribute('aria-label', unreadCount + ' unread messages');
+      rightMeta.appendChild(badge);
+    }
+
+    btn.appendChild(body);
+    btn.appendChild(rightMeta);
+    fragment.appendChild(btn);
+  }
+
+  if(mySeq !== chatsRenderSeq) return;
+  chatsListEl.innerHTML = '';
+  chatsListEl.appendChild(fragment);
+}
+
+/* ---------- 2. Render People Directory & Search ---------- */
+function renderPeopleList(){
+  if(!currentUser) return;
+  const query = peopleSearchEl.value.trim().toLowerCase();
+
+  const acceptedPairIds = new Set(allChats.map(c => c.pairId || ''));
+  const filtered = allUsers
+    .filter(u => u.uid && u.uid !== currentUser.uid)
+    .filter(u => !query || (u.username || '').toLowerCase().includes(query))
+    .sort((a, b) => (a.username || '').localeCompare(b.username || ''));
+
+  peopleListEl.innerHTML = '';
+
+  if(filtered.length === 0){
+    peopleListEl.appendChild(
+      makeEmptyBox(
+        query ? 'No matching users' : 'No other users yet',
+        query
+          ? 'Try a different username or invite your friend to join Hii App.'
+          : 'Tap Invite Friends to share Hii App with your friends via WhatsApp or SMS.',
+        'Invite Friends',
+        inviteFriends
+      )
+    );
+    return;
+  }
+
+  filtered.forEach(user => {
+    const pairId = getPairId(currentUser.uid, user.uid);
+    const req = allRequests.get(pairId);
+    const isConnected = acceptedPairIds.has(pairId) || (req && req.status === 'accepted');
+
+    const row = document.createElement('div');
+    row.className = 'list-item';
+    row.appendChild(makeAvatar(user.username));
+
+    const body = document.createElement('div');
+    body.className = 'item-body';
+    const nameEl = document.createElement('div');
+    nameEl.className = 'item-name';
+    nameEl.textContent = user.username || 'User';
+    const sub = document.createElement('div');
+    sub.className = 'item-sub';
+    sub.textContent = '@' + (user.username || 'user');
+    body.appendChild(nameEl);
+    body.appendChild(sub);
+    row.appendChild(body);
+
+    const actions = document.createElement('div');
+    actions.className = 'item-actions';
+
+    if(isConnected){
+      const msgBtn = document.createElement('button');
+      msgBtn.type = 'button';
+      msgBtn.className = 'action-btn primary';
+      msgBtn.textContent = 'Message';
+      msgBtn.addEventListener('click', () => openPrivateChat(user.uid, user.username));
+      actions.appendChild(msgBtn);
+    } else if(req && req.status === 'pending' && req.fromUid === currentUser.uid){
+      const pendBtn = document.createElement('button');
+      pendBtn.type = 'button';
+      pendBtn.className = 'action-btn pending';
+      pendBtn.disabled = true;
+      pendBtn.textContent = 'Pending';
+      actions.appendChild(pendBtn);
+    } else if(req && req.status === 'pending' && req.toUid === currentUser.uid){
+      const acceptBtn = document.createElement('button');
+      acceptBtn.type = 'button';
+      acceptBtn.className = 'action-btn accent';
+      acceptBtn.textContent = 'Accept';
+      acceptBtn.addEventListener('click', () => acceptRequest(req));
+      actions.appendChild(acceptBtn);
+    } else {
+      const sendReqBtn = document.createElement('button');
+      sendReqBtn.type = 'button';
+      sendReqBtn.className = 'action-btn accent';
+      sendReqBtn.textContent = 'Send Request';
+      sendReqBtn.addEventListener('click', () => sendChatRequest(user, sendReqBtn));
+      actions.appendChild(sendReqBtn);
+    }
+
+    row.appendChild(actions);
+    peopleListEl.appendChild(row);
+  });
+}
+
+peopleSearchEl.addEventListener('input', renderPeopleList);
+refreshPeopleBtn.addEventListener('click', () => loadPeopleOnce(true));
+
+const REFRESH_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
+
+async function loadPeopleOnce(forceServer){
+  if(!db || peopleLoading) return;
+  peopleLoading = true;
+  refreshPeopleBtn.disabled = true;
+  refreshPeopleBtn.textContent = 'Loading...';
+  try{
+    const usersQuery = db.collection('users').limit(30);
+    let snap;
+    if(forceServer){
+      try{
+        snap = await usersQuery.get({ source: 'server' });
+      }catch(serverErr){
+        snap = await usersQuery.get();
+      }
+    } else {
+      snap = await usersQuery.get();
+    }
+    allUsers = snap.docs.map(d => d.data());
+    peopleLoadedOnce = true;
+    renderPeopleList();
+    renderChatsList();
+    if(forceServer){
+      showToast('People list updated.');
+    }
+  }catch(err){
+    console.error('Users load error:', err);
+    if(forceServer){
+      showToast('Could not refresh people list.');
+    }
+  }finally{
+    peopleLoading = false;
+    refreshPeopleBtn.disabled = false;
+    refreshPeopleBtn.innerHTML = REFRESH_ICON_SVG + 'Refresh';
+  }
+}
+
+/* ---------- 3. Render Requests Tab (Accept / Decline / Pending) ---------- */
+function renderRequestsList(){
+  if(!currentUser) return;
+  const incoming = [];
+  const outgoing = [];
+
+  allRequests.forEach(req => {
+    if(req.status !== 'pending') return;
+    if(req.toUid === currentUser.uid) incoming.push(req);
+    else if(req.fromUid === currentUser.uid) outgoing.push(req);
+  });
+
+  incoming.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  outgoing.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+  if(incoming.length > 0){
+    requestsCountEl.textContent = String(incoming.length);
+    requestsCountEl.style.display = 'inline-flex';
+  } else {
+    requestsCountEl.style.display = 'none';
+  }
+
+  requestsListEl.innerHTML = '';
+
+  if(incoming.length === 0 && outgoing.length === 0){
+    requestsListEl.appendChild(
+      makeEmptyBox(
+        'No requests right now',
+        'When someone sends you a private chat request, you can accept or decline it here.',
+        'Find People',
+        () => switchHomeTab('people')
+      )
+    );
+    return;
+  }
+
+  if(incoming.length > 0){
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = 'Incoming Requests (' + incoming.length + ')';
+    requestsListEl.appendChild(lbl);
+
+    incoming.forEach(req => {
+      const row = document.createElement('div');
+      row.className = 'list-item';
+      row.appendChild(makeAvatar(req.fromUsername));
+
+      const body = document.createElement('div');
+      body.className = 'item-body';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'item-name';
+      nameEl.textContent = req.fromUsername || 'User';
+      const sub = document.createElement('div');
+      sub.className = 'item-sub';
+      sub.textContent = 'Wants to start a private chat';
+      body.appendChild(nameEl);
+      body.appendChild(sub);
+      row.appendChild(body);
+
+      const actions = document.createElement('div');
+      actions.className = 'item-actions';
+
+      const accBtn = document.createElement('button');
+      accBtn.type = 'button';
+      accBtn.className = 'action-btn accent';
+      accBtn.textContent = 'Accept';
+      accBtn.addEventListener('click', () => acceptRequest(req));
+
+      const decBtn = document.createElement('button');
+      decBtn.type = 'button';
+      decBtn.className = 'action-btn danger-outline';
+      decBtn.textContent = 'Decline';
+      decBtn.addEventListener('click', () => declineRequest(req));
+
+      actions.appendChild(accBtn);
+      actions.appendChild(decBtn);
+      row.appendChild(actions);
+      requestsListEl.appendChild(row);
+    });
+  }
+
+  if(outgoing.length > 0){
+    const lbl = document.createElement('div');
+    lbl.className = 'section-label';
+    lbl.textContent = 'Sent Requests (' + outgoing.length + ')';
+    requestsListEl.appendChild(lbl);
+
+    outgoing.forEach(req => {
+      const row = document.createElement('div');
+      row.className = 'list-item';
+      row.appendChild(makeAvatar(req.toUsername));
+
+      const body = document.createElement('div');
+      body.className = 'item-body';
+      const nameEl = document.createElement('div');
+      nameEl.className = 'item-name';
+      nameEl.textContent = req.toUsername || 'User';
+      const sub = document.createElement('div');
+      sub.className = 'item-sub';
+      sub.textContent = 'Waiting for acceptance...';
+      body.appendChild(nameEl);
+      body.appendChild(sub);
+      row.appendChild(body);
+
+      const actions = document.createElement('div');
+      actions.className = 'item-actions';
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'action-btn ghost';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => cancelRequest(req));
+      actions.appendChild(cancelBtn);
+      row.appendChild(actions);
+      requestsListEl.appendChild(row);
+    });
+  }
+}
+
+/* ---------- Request Actions (Firestore) ---------- */
+async function sendChatRequest(targetUser, btn){
+  if(!db || !currentUser || !targetUser || !targetUser.uid) return;
+  const pairId = getPairId(currentUser.uid, targetUser.uid);
+  const participants = [currentUser.uid, targetUser.uid].sort();
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  try{
+    await db.collection('friend_requests').doc(pairId).set({
+      pairId,
+      participants,
+      fromUid: currentUser.uid,
+      fromUsername: myName,
+      toUid: targetUser.uid,
+      toUsername: targetUser.username || 'User',
+      status: 'pending',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    queueNotification(
+      targetUser.uid,
+      myName || 'Hii App',
+      '@' + (myName || 'Someone') + ' sent you a chat request',
+      'request'
+    );
+    showToast('Request sent to @' + (targetUser.username || 'user'));
+  }catch(e){
+    console.error(e);
+    showToast('Could not send request. Check Firestore rules.');
+    btn.disabled = false;
+    btn.textContent = 'Send Request';
+  }
+}
+
+async function acceptRequest(req){
+  if(!db || !currentUser || !req) return;
+  const pairId = req.pairId || getPairId(req.fromUid, req.toUid);
+  const participants = [req.fromUid, req.toUid].sort();
+  const usernames = {};
+  usernames[req.fromUid] = req.fromUsername || 'User';
+  usernames[req.toUid] = req.toUsername || myName || 'User';
+
+  try{
+    const now = Date.now();
+    await db.collection('private_chats').doc(pairId).set({
+      pairId,
+      participants,
+      usernames,
+      status: 'accepted',
+      createdAt: now,
+      lastMessageAt: now
+    }, { merge: true });
+
+    await db.collection('friend_requests').doc(pairId).set({
+      status: 'accepted',
+      updatedAt: now
+    }, { merge: true });
+
+    showToast('Connected with @' + (req.fromUsername || 'friend') + '!');
+    switchHomeTab('chats');
+  }catch(e){
+    console.error(e);
+    showToast('Could not accept request. Check Firestore rules.');
+  }
+}
+
+async function declineRequest(req){
+  if(!db || !currentUser || !req) return;
+  const pairId = req.pairId || getPairId(req.fromUid, req.toUid);
+  try{
+    await db.collection('friend_requests').doc(pairId).set({
+      status: 'declined',
+      updatedAt: Date.now()
+    }, { merge: true });
+    showToast('Request declined.');
+  }catch(e){
+    console.error(e);
+    showToast('Could not decline request.');
+  }
+}
+
+async function cancelRequest(req){
+  if(!db || !currentUser || !req) return;
+  const pairId = req.pairId || getPairId(req.fromUid, req.toUid);
+  try{
+    await db.collection('friend_requests').doc(pairId).delete();
+    showToast('Request canceled.');
+  }catch(e){
+    console.error(e);
+    showToast('Could not cancel request.');
+  }
+}
+
+function mergeMessages(serverMsgs, pendingMsgs){
+  const confirmedIds = new Set(serverMsgs.map(m => m.clientMsgId).filter(Boolean));
+  const activePairId = activeChat ? activeChat.pairId : '';
+  const remaining = pendingMsgs.filter(p => p.pairId === activePairId && !confirmedIds.has(p.clientMsgId));
+  return serverMsgs.concat(remaining).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+
+/* ---------- Open Strictly Isolated 1-on-1 Private Chat ---------- */
+async function openPrivateChat(friendUid, friendName){
+  if(!currentUser || !friendUid || !db) return;
+  stopActiveChat();
+
+  const pairId = getPairId(currentUser.uid, friendUid);
+  const safeFriendName = friendName || 'Friend';
+
+  chatFriendAvatar.textContent = safeFriendName.charAt(0).toUpperCase();
+  chatFriendName.textContent = safeFriendName;
+  chatStatusLine.textContent = '@' + safeFriendName + ' · Private 1-on-1 chat';
+
+  homeScreenEl.style.display = 'none';
+  chatScreenEl.style.display = 'flex';
+  showChatError('');
+  threadEl.innerHTML = EMPTY_CHAT_HTML;
+  syncViewportHeight();
+
+  const key = await derivePairKey(pairId);
+  if(chatScreenEl.style.display !== 'flex') return;
+
+  activeChat = {
+    pairId,
+    friendUid,
+    friendName: safeFriendName,
+    key
+  };
+  activeChatMsgListenerInit = false;
+
+  /* Reset unread count to 0 immediately when opening this chat */
+  const existingChatDoc = allChats.find(c => (c.pairId || '') === pairId);
+  if(existingChatDoc && getUnreadCountForUser(existingChatDoc, currentUser.uid) > 0){
+    resetUnreadCount(pairId);
+  }
+
+  unsubMessages = db.collection('private_chats').doc(pairId).collection('messages')
+    .orderBy('ts', 'asc')
+    .limitToLast(30)
+    .onSnapshot(async (snapshot) => {
+      if(!activeChat || activeChat.pairId !== pairId) return;
+      showChatError('');
+
+      if(!activeChatMsgListenerInit){
+        activeChatMsgListenerInit = true;
+      } else if(currentUser){
+        const hasIncomingNew = snapshot.docChanges().some((change) => {
+          if(change.type !== 'added') return false;
+          const d = change.doc.data() || {};
+          return d.senderUid && d.senderUid !== currentUser.uid;
+        });
+        if(hasIncomingNew){
+          playIncomingMessageFeedback();
+          resetUnreadCount(pairId);
+        }
+      }
+
+      const messages = await decryptAll(snapshot.docs, key);
+      if(!activeChat || activeChat.pairId !== pairId) return;
+      lastServerMessages = messages;
+      const confirmedIds = new Set(messages.map(m => m.clientMsgId).filter(Boolean));
+      pendingMessages = pendingMessages.filter(p => p.pairId === pairId && !confirmedIds.has(p.clientMsgId));
+      renderMessages(mergeMessages(lastServerMessages, pendingMessages));
+    }, (err) => {
+      console.error(err);
+      showChatError('Connection error — please check your Firestore rules and config.');
+    });
+
+  syncViewportHeight();
+}
+
+backBtn.addEventListener('click', () => {
+  stopActiveChat();
+  chatScreenEl.style.display = 'none';
+  homeScreenEl.style.display = 'flex';
+  renderChatsList();
+});
+
+async function decryptAll(docs, key){
+  const out = [];
+  for(const d of docs){
+    const item = d.data();
+    try{
+      const text = await decryptText(key, item.iv, item.ct);
+      out.push({
+        clientMsgId: item.clientMsgId || '',
+        senderUid: item.senderUid,
+        senderName: item.senderName,
+        ts: item.ts,
+        text
+      });
+    }catch(e){ /* skip unreadable entry */ }
+  }
+  return out;
+}
+
+function renderMessages(messages){
+  if(messages.length === 0){
+    threadEl.innerHTML = EMPTY_CHAT_HTML;
+    return;
+  }
+  const wasNearBottom = threadEl.scrollHeight - threadEl.scrollTop - threadEl.clientHeight < 80;
+  const hasPending = messages.some(m => m.pending);
+  threadEl.innerHTML = '';
+  let lastDay = null;
+  messages.forEach(m => {
+    const day = fmtDay(m.ts);
+    if(day !== lastDay){
+      const div = document.createElement('div');
+      div.className = 'day-divider';
+      div.textContent = day;
+      threadEl.appendChild(div);
+      lastDay = day;
+    }
+    const row = document.createElement('div');
+    const mine = currentUser && m.senderUid === currentUser.uid;
+    row.className = 'row ' + (mine ? 'me' : 'them') + (m.pending ? ' pending' : '');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    const textSpan = document.createElement('div');
+    textSpan.textContent = m.text;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = m.pending ? 'Sending...' : fmtTime(m.ts);
+    bubble.appendChild(textSpan);
+    bubble.appendChild(meta);
+    row.appendChild(bubble);
+    threadEl.appendChild(row);
+  });
+  if(wasNearBottom || hasPending || messages.length <= 4){
+    requestAnimationFrame(scrollToBottom);
+  }
+}
+
+async function sendMessage(){
+  const text = textbox.value.trim();
+  if(!text || !db || !activeChat || !currentUser) return;
+  const chat = activeChat;
+  const now = Date.now();
+  const clientMsgId = 'msg-' + now.toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+
+  /* Optimistic UI: show message immediately on tap before awaiting network */
+  pendingMessages.push({
+    clientMsgId,
+    pairId: chat.pairId,
+    senderUid: currentUser.uid,
+    senderName: myName,
+    ts: now,
+    text,
+    pending: true
+  });
+  textbox.value = '';
+  textbox.style.height = 'auto';
+  sendbtn.disabled = true;
+  showChatError('');
+  renderMessages(mergeMessages(lastServerMessages, pendingMessages));
+  requestAnimationFrame(scrollToBottom);
+  textbox.focus();
+
+  try{
+    const { iv, ct } = await encryptText(chat.key, text);
+    await db.collection('private_chats').doc(chat.pairId).collection('messages').add({
+      senderUid: currentUser.uid,
+      senderName: myName,
+      ts: now,
+      clientMsgId,
+      iv,
+      ct
+    });
+
+    const usernames = {};
+    usernames[currentUser.uid] = myName;
+    usernames[chat.friendUid] = chat.friendName;
+
+    const unreadIncrement = {};
+    unreadIncrement[chat.friendUid] = firebase.firestore.FieldValue.increment(1);
+
+    await db.collection('private_chats').doc(chat.pairId).set({
+      pairId: chat.pairId,
+      participants: [currentUser.uid, chat.friendUid].sort(),
+      usernames,
+      status: 'accepted',
+      lastMessage: truncatePreview(text, 120),
+      lastMessageTime: now,
+      lastIv: iv,
+      lastCt: ct,
+      lastSenderUid: currentUser.uid,
+      lastMessageAt: now,
+      unreadCounts: unreadIncrement
+    }, { merge: true });
+
+    queueNotification(
+      chat.friendUid,
+      myName || 'Hii App',
+      text,
+      'message'
+    );
+  }catch(e){
+    console.error(e);
+    pendingMessages = pendingMessages.filter(p => p.clientMsgId !== clientMsgId);
+    if(activeChat && activeChat.pairId === chat.pairId){
+      renderMessages(mergeMessages(lastServerMessages, pendingMessages));
+      if(!textbox.value){
+        textbox.value = text;
+        textbox.style.height = 'auto';
+        textbox.style.height = Math.min(textbox.scrollHeight, 100) + 'px';
+        sendbtn.disabled = false;
+      }
+      showChatError('Could not send message. Please check your connection and try again.');
+    }
+  }
+}
+
+textbox.addEventListener('focus', () => {
+  syncViewportHeight();
+  setTimeout(scrollToBottom, 150);
+  setTimeout(scrollToBottom, 350);
+});
+textbox.addEventListener('input', () => {
+  textbox.style.height = 'auto';
+  textbox.style.height = Math.min(textbox.scrollHeight, 100) + 'px';
+  sendbtn.disabled = textbox.value.trim().length === 0;
+  scrollToBottom();
+});
+textbox.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+});
+sendbtn.addEventListener('click', sendMessage);
+
+/* ---------- start real-time listeners after login ---------- */
+function startHomeListeners(user){
+  stopAllListeners();
+  if(!db || !user) return;
+
+  /* Real-time Single-Device Session Lock watcher */
+  unsubDeviceLock = db.collection('users').doc(user.uid).onSnapshot((snap) => {
+    if(isLoggingIn || authFlowInProgress || isIntentionalSignOut || !snap.exists) return;
+    /* Ignore stale local persistence cache snapshots (e.g. pre-login isLoggedIn: false) */
+    if(snap.metadata && snap.metadata.fromCache) return;
+    const data = snap.data() || {};
+    if(data.activeDeviceId && data.activeDeviceId !== myDeviceId){
+      forceSignOutWithMessage(DEVICE_LOCKED_MSG);
+    } else if(data.isLoggedIn === false){
+      forceSignOutWithMessage('Your session was logged out. Please log in again.');
+    }
+  }, (err) => {
+    console.error('Device lock listener error:', err);
+  });
+
+  /* One-time People directory fetch (max 30 users, cached locally) */
+  loadPeopleOnce(false);
+
+  unsubRequests = db.collection('friend_requests')
+    .where('participants', 'array-contains', user.uid)
+    .onSnapshot((snap) => {
+      const next = new Map();
+      snap.docs.forEach(d => {
+        const data = d.data();
+        next.set(data.pairId || d.id, data);
+      });
+      allRequests = next;
+      renderRequestsList();
+      renderPeopleList();
+    }, (err) => {
+      console.error('Requests listener error:', err);
+    });
+
+  unsubChats = db.collection('private_chats')
+    .where('participants', 'array-contains', user.uid)
+    .onSnapshot((snap) => {
+      const incomingList = snap.docs.map(d => d.data());
+      if(!chatsListenerInit){
+        incomingList.forEach(c => {
+          const pid = c.pairId || '';
+          if(pid) lastKnownChatMsgTs.set(pid, toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt));
+        });
+        chatsListenerInit = true;
+      } else if(currentUser){
+        let notified = false;
+        incomingList.forEach(c => {
+          const pid = c.pairId || '';
+          if(!pid) return;
+          const ts = toEpochMs(c.lastMessageTime || c.lastMessageAt || c.createdAt);
+          const prevTs = lastKnownChatMsgTs.has(pid) ? lastKnownChatMsgTs.get(pid) : 0;
+          lastKnownChatMsgTs.set(pid, ts);
+          const isNewFromOther = ts > prevTs && c.lastSenderUid && c.lastSenderUid !== currentUser.uid && (c.lastCt || c.lastMessage);
+          const isViewingThisChat = activeChat && activeChat.pairId === pid && chatScreenEl.style.display === 'flex';
+          if(isViewingThisChat && getUnreadCountForUser(c, currentUser.uid) > 0){
+            resetUnreadCount(pid);
+          } else if(isNewFromOther && !isViewingThisChat && !notified){
+            notified = true;
+            playIncomingMessageFeedback();
+            const friend = getFriendFromChat(c);
+            showToast('New message from ' + (friend.name || 'Friend'));
+          }
+        });
+      }
+      allChats = incomingList;
+      renderChatsList();
+      renderPeopleList();
+    }, (err) => {
+      console.error('Chats listener error:', err);
+    });
+}
+
+(function init(){
+  syncViewportHeight();
+
+  /* Show cached home or login screen instantaneously — never wait on Auth */
+  const cached = readSessionCache();
+  if(cached){
+    myName = cached.username;
+    updateUserUI(myName);
+    authScreenEl.style.display = 'none';
+    chatScreenEl.style.display = 'none';
+    homeScreenEl.style.display = 'flex';
+  } else {
+    homeScreenEl.style.display = 'none';
+    chatScreenEl.style.display = 'none';
+    authScreenEl.style.display = 'flex';
+  }
+
+  if(!auth){
+    return;
+  }
+
+  auth.onAuthStateChanged(async (user) => {
+    if(isLoggingIn || authFlowInProgress) return;
+    if(user){
+      const resolvedName = pendingSignupUsername || getDisplayUsername(user);
+      currentUser = user;
+      saveSessionCache(user.uid, resolvedName);
+      isLoggingIn = true;
+      enterAuthenticatedHome(user, resolvedName);
+      /* Verify Single-Device Lock silently in background without blocking initial paint */
+      try{
+        await claimDeviceLock(user, resolvedName);
+      }catch(lockErr){
+        if(lockErr && lockErr.code === 'hii/device-locked'){
+          const msg = friendlyAuthError(lockErr, 'login');
+          isLoggingIn = false;
+          await forceSignOutWithMessage(msg);
+          return;
+        } else {
+          console.warn('Background device lock verification deferred:', lockErr);
+        }
+      }finally{
+        isLoggingIn = false;
+      }
+    } else {
+      lastSavedFcmTokenKey = '';
+      clearSessionCache();
+      currentUser = null;
+      stopAllListeners();
+      myName = '';
+      chatScreenEl.style.display = 'none';
+      homeScreenEl.style.display = 'none';
+      authScreenEl.style.display = 'flex';
+      if(pendingAuthErrorMsg){
+        authErr.textContent = pendingAuthErrorMsg;
+        pendingAuthErrorMsg = '';
+      }
+    }
+  });
+})();
+</script>
+</body>
+</html>
