@@ -1254,11 +1254,24 @@ function readWindowFCMToken(){
   }
 }
 
+function getFCMTokenBridgeFn(){
+  try{
+    if(window.Android && typeof window.Android.getFCMToken === 'function'){
+      return () => window.Android.getFCMToken();
+    }
+    if(typeof window.getFCMToken === 'function'){
+      return () => window.getFCMToken();
+    }
+  }catch(e){}
+  return null;
+}
+
 function readSyncAndroidFCMToken(){
   let token = readWindowFCMToken();
-  if(!token && typeof window.getFCMToken === 'function'){
+  const bridgeFn = !token ? getFCMTokenBridgeFn() : null;
+  if(bridgeFn){
     try{
-      const result = window.getFCMToken();
+      const result = bridgeFn();
       if(result && typeof result.then === 'function'){
         result.then((val) => {
           const resolved = cleanFcmToken(val);
@@ -1285,9 +1298,10 @@ function readSyncAndroidFCMToken(){
 
 async function fetchAndroidFCMToken(){
   let token = readWindowFCMToken();
-  if(typeof window.getFCMToken === 'function'){
+  const bridgeFn = getFCMTokenBridgeFn();
+  if(bridgeFn){
     try{
-      const result = window.getFCMToken();
+      const result = bridgeFn();
       if(result && typeof result.then === 'function'){
         const resolved = cleanFcmToken(await result);
         if(resolved) token = resolved;
@@ -1296,7 +1310,7 @@ async function fetchAndroidFCMToken(){
         if(direct) token = direct;
       }
     }catch(e){
-      console.warn('window.getFCMToken() error:', e);
+      console.warn('getFCMToken() error:', e);
     }
     if(!token){
       token = readWindowFCMToken();
@@ -1355,11 +1369,33 @@ function handleFcmTokenReady(ev){
 window.addEventListener('fcmTokenReady', handleFcmTokenReady);
 document.addEventListener('fcmTokenReady', handleFcmTokenReady);
 
-/* ---------- Push notification queue (notifications/{autoId}) ---------- */
+/* ---------- Live Netlify Push Function & notification queue ---------- */
+const NETLIFY_PUSH_URL = 'https://friendly-meerkat-cda584.netlify.app/.netlify/functions/send-push';
+
 function truncatePreview(text, maxLen){
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
   if(clean.length <= maxLen) return clean;
   return clean.slice(0, maxLen - 1) + '…';
+}
+
+function triggerNetlifyPush(toToken, title, body){
+  const token = cleanFcmToken(toToken);
+  if(!token) return;
+  try{
+    fetch(NETLIFY_PUSH_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        toToken: token,
+        title: String(title || 'Hii App'),
+        body: truncatePreview(body, 140)
+      })
+    }).catch((err) => {
+      console.warn('Could not trigger push notification:', err);
+    });
+  }catch(e){
+    console.warn('Push trigger error:', e);
+  }
 }
 
 async function getRecipientFcmToken(recipientUid){
@@ -1380,13 +1416,18 @@ async function getRecipientFcmToken(recipientUid){
 
 async function queueNotification(recipientUid, title, body, type){
   if(!db || !currentUser || !recipientUid || recipientUid === currentUser.uid) return;
+  const cleanTitle = String(title || 'Hii App');
+  const cleanBody = truncatePreview(body, 140);
+  const toToken = await getRecipientFcmToken(recipientUid);
+  if(toToken){
+    triggerNetlifyPush(toToken, cleanTitle, cleanBody);
+  }
   try{
-    const toToken = await getRecipientFcmToken(recipientUid);
     await db.collection('notifications').add({
       toUid: recipientUid,
       toToken: toToken || null,
-      title: String(title || 'Hii App'),
-      body: truncatePreview(body, 140),
+      title: cleanTitle,
+      body: cleanBody,
       type: type === 'request' ? 'request' : 'message',
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       sent: false
