@@ -2,4 +2,7 @@
   command = "echo 'Ready'"
   publish = "."
   functions = "netlify/functions"
+
+[dev]
+  framework = "#static"
   
