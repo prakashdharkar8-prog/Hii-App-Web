@@ -774,16 +774,16 @@
     <!-- Tab 2: People Directory & Search -->
     <div id="tabPeople" class="tab-panel">
       <div class="search-wrap">
-        <input id="peopleSearch" class="search-input" type="search" placeholder="Search registered users by username..." autocomplete="off">
-        <button type="button" id="refreshPeopleBtn" class="refresh-btn" aria-label="Refresh people list">
+        <input id="peopleSearch" class="search-input" type="search" placeholder="Search registered users by username" autocomplete="off">
+        <button type="button" id="refreshPeopleBtn" class="refresh-btn" aria-label="Search registered users">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-          </svg>Refresh
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>Search
         </button>
       </div>
       <div class="list-scroll" id="peopleList">
-        <div class="empty-box"><b>No other users yet</b>Registered Hii App users will appear here.</div>
+        <div class="empty-box"><b>Finding registered users...</b>Showing cached people right away while checking for updates.</div>
       </div>
     </div>
 
@@ -996,7 +996,7 @@
       document.getElementById('authScreen').style.display = 'none';
 
       /* Paint cached People list synchronously in 0ms */
-      var usersRaw = localStorage.getItem('hii-app-users-cache');
+      var usersRaw = localStorage.getItem('hii_cached_users') || localStorage.getItem('hii-app-users-cache');
       var cachedUsers = usersRaw ? JSON.parse(usersRaw) : [];
       if(!Array.isArray(cachedUsers)) cachedUsers = [];
       var usersByUid = {};
@@ -1166,7 +1166,8 @@ const INTERNAL_AUTH_DOMAIN = '@hiiapp.com';
 const USERNAME_PATTERN = /^[a-zA-Z0-9._]{3,20}$/;
 const DEVICE_ID_KEY = 'hii-app-device-id';
 const SESSION_CACHE_KEY = 'hii-app-session-cache';
-const USERS_CACHE_KEY = 'hii-app-users-cache';
+const USERS_CACHE_KEY = 'hii_cached_users';
+const LEGACY_USERS_CACHE_KEY = 'hii-app-users-cache';
 const CHATS_CACHE_KEY = 'hii-app-chats-cache';
 const DEVICE_LOCKED_MSG = 'This account is already logged in on another phone.';
 
@@ -1194,7 +1195,7 @@ function clearSessionCache(){
 
 function readUsersCache(){
   try{
-    const raw = localStorage.getItem(USERS_CACHE_KEY);
+    const raw = localStorage.getItem(USERS_CACHE_KEY) || localStorage.getItem(LEGACY_USERS_CACHE_KEY);
     if(!raw) return [];
     const parsed = JSON.parse(raw);
     if(!Array.isArray(parsed)) return [];
@@ -1260,6 +1261,7 @@ function saveChatsCache(uid, chats){
 }
 function clearDataCaches(){
   try{ localStorage.removeItem(USERS_CACHE_KEY); }catch(e){}
+  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY); }catch(e){}
   try{ localStorage.removeItem(CHATS_CACHE_KEY); }catch(e){}
 }
 
@@ -1277,8 +1279,8 @@ function getChatsSignature(chats, uid){
   }).join('||');
 }
 
-function getPeopleSignature(query, uid, filtered, acceptedPairIds){
-  return query + '::' + uid + '::' + filtered.map(u => {
+function getPeopleSignature(query, uid, filtered, acceptedPairIds, showLoadingState){
+  return (showLoadingState ? 'loading' : 'ready') + '::' + query + '::' + uid + '::' + filtered.map(u => {
     const pairId = getPairId(uid, u.uid);
     const req = allRequests.get(pairId);
     const isConnected = acceptedPairIds.has(pairId) || (req && req.status === 'accepted');
@@ -1830,8 +1832,15 @@ function switchHomeTab(tab){
   $('tabChats').classList.toggle('active', tab === 'chats');
   $('tabPeople').classList.toggle('active', tab === 'people');
   $('tabRequests').classList.toggle('active', tab === 'requests');
-  if(tab === 'people' && currentUser && !peopleLoadedOnce && !peopleLoading){
-    loadPeopleOnce(false);
+  if(tab === 'people'){
+    if(allUsers.length === 0){
+      const cachedUsers = readUsersCache();
+      if(cachedUsers.length > 0) allUsers = cachedUsers;
+    }
+    renderPeopleList();
+    if(currentUser && !peopleLoadedOnce && !peopleLoading){
+      loadPeopleOnce(false);
+    }
   }
 }
 document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -2543,11 +2552,16 @@ function renderPeopleList(){
 
   const acceptedPairIds = new Set(allChats.map(c => c.pairId || ''));
   const filtered = allUsers
-    .filter(u => u.uid && u.uid !== activeUid)
-    .filter(u => !query || (u.username || '').toLowerCase().includes(query))
+    .filter(u => u && u.uid && u.uid !== activeUid)
+    .filter(u => {
+      if(!query) return true;
+      const uname = (u.username || u.usernameLower || '').toLowerCase();
+      return uname.includes(query);
+    })
     .sort((a, b) => (a.username || '').localeCompare(b.username || ''));
 
-  const sig = getPeopleSignature(query, activeUid, filtered, acceptedPairIds);
+  const showLoadingState = !peopleLoadedOnce && allUsers.filter(u => u && u.uid && u.uid !== activeUid).length === 0 && !query;
+  const sig = getPeopleSignature(query, activeUid, filtered, acceptedPairIds, showLoadingState);
   if(sig === lastRenderedPeopleSig && peopleListEl.childElementCount > 0){
     return;
   }
@@ -2556,16 +2570,27 @@ function renderPeopleList(){
   const fragment = document.createDocumentFragment();
 
   if(filtered.length === 0){
-    fragment.appendChild(
-      makeEmptyBox(
-        query ? 'No matching users' : 'No other users yet',
-        query
-          ? 'Try a different username or invite your friend to join Hii App.'
-          : 'Tap Invite Friends to share Hii App with your friends via WhatsApp or SMS.',
-        'Invite Friends',
-        inviteFriends
-      )
-    );
+    if(showLoadingState){
+      fragment.appendChild(
+        makeEmptyBox(
+          'Finding registered users...',
+          'Checking for people on Hii App.',
+          null,
+          null
+        )
+      );
+    } else {
+      fragment.appendChild(
+        makeEmptyBox(
+          query ? 'No matching users' : 'No other users yet',
+          query
+            ? 'Try a different username or invite your friend to join Hii App.'
+            : 'Tap Invite Friends to share Hii App with your friends via WhatsApp or SMS.',
+          'Invite Friends',
+          inviteFriends
+        )
+      );
+    }
     peopleListEl.innerHTML = '';
     peopleListEl.appendChild(fragment);
     return;
@@ -2643,19 +2668,24 @@ function renderPeopleList(){
 }
 
 peopleSearchEl.addEventListener('input', renderPeopleList);
-refreshPeopleBtn.addEventListener('click', () => loadPeopleOnce(true));
-
-const REFRESH_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
+peopleSearchEl.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter'){
+    e.preventDefault();
+    renderPeopleList();
+  }
+});
+refreshPeopleBtn.addEventListener('click', () => {
+  renderPeopleList();
+  if(!peopleLoading){
+    loadPeopleOnce(true);
+  }
+});
 
 async function loadPeopleOnce(forceServer){
   if(!db || peopleLoading) return;
   peopleLoading = true;
-  if(forceServer){
-    refreshPeopleBtn.disabled = true;
-    refreshPeopleBtn.textContent = 'Loading...';
-  }
   try{
-    const usersQuery = db.collection('users').limit(30);
+    const usersQuery = db.collection('users').limit(50);
     let snap;
     if(forceServer){
       try{
@@ -2666,7 +2696,10 @@ async function loadPeopleOnce(forceServer){
     } else {
       snap = await usersQuery.get();
     }
-    allUsers = snap.docs.map(d => d.data());
+    allUsers = snap.docs.map(d => {
+      const data = d.data() || {};
+      return Object.assign({ uid: d.id }, data, { uid: data.uid || d.id });
+    });
     peopleLoadedOnce = true;
     saveUsersCache(allUsers);
     renderPeopleList();
@@ -2676,15 +2709,13 @@ async function loadPeopleOnce(forceServer){
     }
   }catch(err){
     console.error('Users load error:', err);
+    peopleLoadedOnce = true;
+    renderPeopleList();
     if(forceServer){
       showToast('Could not refresh people list.');
     }
   }finally{
     peopleLoading = false;
-    if(forceServer){
-      refreshPeopleBtn.disabled = false;
-      refreshPeopleBtn.innerHTML = REFRESH_ICON_SVG + 'Refresh';
-    }
   }
 }
 
