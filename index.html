@@ -995,8 +995,11 @@
       document.getElementById('homeScreen').style.display = 'flex';
       document.getElementById('authScreen').style.display = 'none';
 
-      /* Paint cached People list synchronously in 0ms */
-      var usersRaw = localStorage.getItem('hii_users_cache') || localStorage.getItem('hii_cached_users') || localStorage.getItem('hii-app-users-cache');
+      /* Paint cached People list synchronously in 0ms (max 15) */
+      var usersRaw = localStorage.getItem('hii_people_v2')
+        || localStorage.getItem('hii_users_cache')
+        || localStorage.getItem('hii_cached_users')
+        || localStorage.getItem('hii-app-users-cache');
       var cachedUsers = usersRaw ? JSON.parse(usersRaw) : [];
       if(!Array.isArray(cachedUsers)) cachedUsers = [];
       var usersByUid = {};
@@ -1005,7 +1008,7 @@
         var u = cachedUsers[i];
         if(u && u.uid){
           usersByUid[u.uid] = u;
-          if(u.uid !== cached.uid) otherUsers.push(u);
+          if(u.uid !== cached.uid && otherUsers.length < 15) otherUsers.push(u);
         }
       }
       if(otherUsers.length > 0){
@@ -1037,7 +1040,9 @@
       }
 
       /* Paint cached My Chats synchronously in 0ms */
-      var chatsRaw = localStorage.getItem('hii_chats_cache') || localStorage.getItem('hii-app-chats-cache');
+      var chatsRaw = localStorage.getItem('hii_chats_v2')
+        || localStorage.getItem('hii_chats_cache')
+        || localStorage.getItem('hii-app-chats-cache');
       var chatsObj = chatsRaw ? JSON.parse(chatsRaw) : null;
       if(chatsObj && chatsObj.uid === cached.uid && Array.isArray(chatsObj.items) && chatsObj.items.length > 0){
         var cItems = chatsObj.items.slice().sort(function(a, b){
@@ -1156,11 +1161,11 @@ const INTERNAL_AUTH_DOMAIN = '@hiiapp.com';
 const USERNAME_PATTERN = /^[a-zA-Z0-9._]{3,20}$/;
 const DEVICE_ID_KEY = 'hii-app-device-id';
 const SESSION_CACHE_KEY = 'hii-app-session-cache';
-const USERS_CACHE_KEY = 'hii_users_cache';
-const LEGACY_USERS_CACHE_KEY_1 = 'hii_cached_users';
-const LEGACY_USERS_CACHE_KEY_2 = 'hii-app-users-cache';
-const CHATS_CACHE_KEY = 'hii_chats_cache';
-const LEGACY_CHATS_CACHE_KEY = 'hii-app-chats-cache';
+const USERS_CACHE_KEY = 'hii_people_v2';
+const LEGACY_USERS_CACHE_KEYS = ['hii_users_cache', 'hii_cached_users', 'hii-app-users-cache'];
+const CHATS_CACHE_KEY = 'hii_chats_v2';
+const LEGACY_CHATS_CACHE_KEYS = ['hii_chats_cache', 'hii-app-chats-cache'];
+const PEOPLE_PAGE_LIMIT = 15;
 const DEVICE_LOCKED_MSG = 'This account is already logged in on another phone.';
 
 function readSessionCache(){
@@ -1187,13 +1192,17 @@ function clearSessionCache(){
 
 function readUsersCache(){
   try{
-    const raw = localStorage.getItem(USERS_CACHE_KEY)
-      || localStorage.getItem(LEGACY_USERS_CACHE_KEY_1)
-      || localStorage.getItem(LEGACY_USERS_CACHE_KEY_2);
+    let raw = localStorage.getItem(USERS_CACHE_KEY);
+    if(!raw){
+      for(const key of LEGACY_USERS_CACHE_KEYS){
+        raw = localStorage.getItem(key);
+        if(raw) break;
+      }
+    }
     if(!raw) return [];
     const parsed = JSON.parse(raw);
     if(!Array.isArray(parsed)) return [];
-    return parsed.filter(u => u && typeof u.uid === 'string' && u.uid);
+    return parsed.filter(u => u && typeof u.uid === 'string' && u.uid).slice(0, PEOPLE_PAGE_LIMIT);
   }catch(e){ return []; }
 }
 function saveUsersCache(users){
@@ -1201,10 +1210,13 @@ function saveUsersCache(users){
     if(!Array.isArray(users)) return;
     const clean = users
       .filter(u => u && typeof u.uid === 'string' && u.uid)
+      .slice(0, PEOPLE_PAGE_LIMIT)
       .map(u => ({
         uid: u.uid,
         username: typeof u.username === 'string' ? u.username : '',
-        usernameLower: typeof u.usernameLower === 'string' ? u.usernameLower : '',
+        usernameLower: typeof u.usernameLower === 'string'
+          ? u.usernameLower
+          : (typeof u.username === 'string' ? u.username.toLowerCase() : ''),
         fcmToken: typeof u.fcmToken === 'string' ? u.fcmToken : ''
       }));
     localStorage.setItem(USERS_CACHE_KEY, JSON.stringify(clean));
@@ -1213,7 +1225,13 @@ function saveUsersCache(users){
 function readChatsCache(uid){
   if(!uid) return [];
   try{
-    const raw = localStorage.getItem(CHATS_CACHE_KEY) || localStorage.getItem(LEGACY_CHATS_CACHE_KEY);
+    let raw = localStorage.getItem(CHATS_CACHE_KEY);
+    if(!raw){
+      for(const key of LEGACY_CHATS_CACHE_KEYS){
+        raw = localStorage.getItem(key);
+        if(raw) break;
+      }
+    }
     if(!raw) return [];
     const parsed = JSON.parse(raw);
     if(parsed && parsed.uid === uid && Array.isArray(parsed.items)){
@@ -1255,10 +1273,13 @@ function saveChatsCache(uid, chats){
 }
 function clearDataCaches(){
   try{ localStorage.removeItem(USERS_CACHE_KEY); }catch(e){}
-  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY_1); }catch(e){}
-  try{ localStorage.removeItem(LEGACY_USERS_CACHE_KEY_2); }catch(e){}
+  for(const key of LEGACY_USERS_CACHE_KEYS){
+    try{ localStorage.removeItem(key); }catch(e){}
+  }
   try{ localStorage.removeItem(CHATS_CACHE_KEY); }catch(e){}
-  try{ localStorage.removeItem(LEGACY_CHATS_CACHE_KEY); }catch(e){}
+  for(const key of LEGACY_CHATS_CACHE_KEYS){
+    try{ localStorage.removeItem(key); }catch(e){}
+  }
 }
 
 function getChatsSignature(chats, uid){
@@ -1402,6 +1423,11 @@ let lastServerMessages = [];
 let pendingMessages = [];    // optimistic local messages awaiting confirmation
 let peopleLoading = false;
 let peopleLoadedOnce = false;
+let peopleSearching = false;
+let peopleSearchTimer = null;
+let peopleSearchSeq = 0;
+let searchResultsUsers = null; // null when showing initial cached limit(15) list
+let searchActiveQuery = '';
 let unsubDeviceLock = null;
 let unsubRequests = null;
 let unsubChats = null;
@@ -2189,8 +2215,16 @@ function stopAllListeners(clearData = true){
   chatsListenerInit = false;
   lastKnownChatMsgTs.clear();
   peopleLoading = false;
+  if(peopleSearchTimer){
+    clearTimeout(peopleSearchTimer);
+    peopleSearchTimer = null;
+  }
+  peopleSearching = false;
+  peopleSearchSeq++;
   if(clearData){
     allUsers = [];
+    searchResultsUsers = null;
+    searchActiveQuery = '';
     peopleLoadedOnce = false;
     allRequests = new Map();
     allChats = [];
@@ -2549,16 +2583,31 @@ function renderPeopleList(){
   const query = peopleSearchEl.value.trim().toLowerCase();
 
   const acceptedPairIds = new Set(allChats.map(c => c.pairId || ''));
-  const filtered = allUsers
+
+  /* Merge local cached limit(15) users with live Firestore prefix results (deduped by uid) */
+  const sourceMap = new Map();
+  allUsers.forEach(u => {
+    if(u && u.uid) sourceMap.set(u.uid, u);
+  });
+  if(query.length >= 2 && Array.isArray(searchResultsUsers)){
+    searchResultsUsers.forEach(u => {
+      if(u && u.uid) sourceMap.set(u.uid, u);
+    });
+  }
+
+  const filtered = Array.from(sourceMap.values())
     .filter(u => u && u.uid && u.uid !== activeUid)
     .filter(u => {
       if(!query) return true;
       const uname = (u.username || u.usernameLower || '').toLowerCase();
       return uname.includes(query);
     })
-    .sort((a, b) => (a.username || '').localeCompare(b.username || ''));
+    .sort((a, b) => (a.username || '').localeCompare(b.username || ''))
+    .slice(0, PEOPLE_PAGE_LIMIT);
 
-  const showLoadingState = !peopleLoadedOnce && allUsers.filter(u => u && u.uid && u.uid !== activeUid).length === 0 && !query;
+  const showInitialLoading = !query && !peopleLoadedOnce && allUsers.filter(u => u && u.uid && u.uid !== activeUid).length === 0;
+  const showSearchLoading = query.length >= 2 && peopleSearching && filtered.length === 0;
+  const showLoadingState = showInitialLoading || showSearchLoading;
   const sig = getPeopleSignature(query, activeUid, filtered, acceptedPairIds, showLoadingState);
   if(sig === lastRenderedPeopleSig && peopleListEl.childElementCount > 0){
     return;
@@ -2568,7 +2617,16 @@ function renderPeopleList(){
   const fragment = document.createDocumentFragment();
 
   if(filtered.length === 0){
-    if(showLoadingState){
+    if(showSearchLoading){
+      fragment.appendChild(
+        makeEmptyBox(
+          'Searching users...',
+          'Looking up "@' + query + '" across Hii App.',
+          null,
+          null
+        )
+      );
+    } else if(showInitialLoading){
       fragment.appendChild(
         makeEmptyBox(
           'Finding registered users...',
@@ -2665,39 +2723,114 @@ function renderPeopleList(){
   peopleListEl.appendChild(fragment);
 }
 
-peopleSearchEl.addEventListener('input', renderPeopleList);
+async function searchUsersByPrefix(rawQuery){
+  const q = String(rawQuery || '').trim().toLowerCase();
+  if(!db || q.length < 2){
+    searchResultsUsers = null;
+    searchActiveQuery = '';
+    peopleSearching = false;
+    renderPeopleList();
+    return;
+  }
+
+  const seq = ++peopleSearchSeq;
+  peopleSearching = true;
+  searchActiveQuery = q;
+  renderPeopleList();
+
+  try{
+    const usersCol = db.collection('users');
+    let snap = await usersCol
+      .where('usernameLower', '>=', q)
+      .where('usernameLower', '<=', q + '\uf8ff')
+      .limit(PEOPLE_PAGE_LIMIT)
+      .get();
+
+    /* Fallback for legacy profiles stored without usernameLower */
+    if(snap.empty){
+      snap = await usersCol
+        .where('username', '>=', q)
+        .where('username', '<=', q + '\uf8ff')
+        .limit(PEOPLE_PAGE_LIMIT)
+        .get();
+    }
+
+    if(seq !== peopleSearchSeq) return;
+    searchResultsUsers = snap.docs.map(d => {
+      const data = d.data() || {};
+      return Object.assign({ uid: d.id }, data, { uid: data.uid || d.id });
+    });
+  }catch(err){
+    console.error('Prefix user search error:', err);
+    if(seq !== peopleSearchSeq) return;
+    searchResultsUsers = [];
+  }finally{
+    if(seq === peopleSearchSeq){
+      peopleSearching = false;
+      renderPeopleList();
+    }
+  }
+}
+
+function schedulePeopleSearch(immediate){
+  if(peopleSearchTimer){
+    clearTimeout(peopleSearchTimer);
+    peopleSearchTimer = null;
+  }
+  const q = peopleSearchEl.value.trim().toLowerCase();
+  if(q.length < 2){
+    peopleSearchSeq++;
+    peopleSearching = false;
+    searchResultsUsers = null;
+    searchActiveQuery = '';
+    renderPeopleList();
+    if(immediate && !peopleLoading){
+      loadPeopleOnce(true);
+    }
+    return;
+  }
+  /* Filter locally right away while waiting for the scalable Firestore prefix query */
+  renderPeopleList();
+  if(immediate){
+    searchUsersByPrefix(q);
+  } else {
+    peopleSearchTimer = setTimeout(() => {
+      peopleSearchTimer = null;
+      searchUsersByPrefix(q);
+    }, 300);
+  }
+}
+
+peopleSearchEl.addEventListener('input', () => schedulePeopleSearch(false));
 peopleSearchEl.addEventListener('keydown', (e) => {
   if(e.key === 'Enter'){
     e.preventDefault();
-    renderPeopleList();
+    schedulePeopleSearch(true);
   }
 });
 refreshPeopleBtn.addEventListener('click', () => {
-  renderPeopleList();
-  if(!peopleLoading){
-    loadPeopleOnce(true);
-  }
+  schedulePeopleSearch(true);
 });
 
 async function loadPeopleOnce(forceServer){
   if(!db || peopleLoading) return;
   peopleLoading = true;
   try{
-    const usersRef = db.collection('users');
+    const usersQuery = db.collection('users').limit(PEOPLE_PAGE_LIMIT);
     let snap;
     if(forceServer){
       try{
-        snap = await usersRef.get({ source: 'server' });
+        snap = await usersQuery.get({ source: 'server' });
       }catch(serverErr){
-        snap = await usersRef.get();
+        snap = await usersQuery.get();
       }
     } else {
-      snap = await usersRef.get();
+      snap = await usersQuery.get();
     }
     allUsers = snap.docs.map(d => {
       const data = d.data() || {};
       return Object.assign({ uid: d.id }, data, { uid: data.uid || d.id });
-    });
+    }).slice(0, PEOPLE_PAGE_LIMIT);
     peopleLoadedOnce = true;
     saveUsersCache(allUsers);
     renderPeopleList();
@@ -2985,8 +3118,8 @@ async function openPrivateChat(friendUid, friendName){
   }
 
   unsubMessages = db.collection('private_chats').doc(pairId).collection('messages')
-    .orderBy('ts', 'asc')
-    .limitToLast(30)
+    .orderBy('ts', 'desc')
+    .limit(30)
     .onSnapshot(async (snapshot) => {
       if(!activeChat || activeChat.pairId !== pairId) return;
       showChatError('');
@@ -3005,7 +3138,9 @@ async function openPrivateChat(friendUid, friendName){
         }
       }
 
-      const messages = await decryptAll(snapshot.docs, key);
+      /* Query fetches latest 30 newest-first; reverse in UI for chronological order */
+      const latestDocs = [...snapshot.docs].reverse();
+      const messages = await decryptAll(latestDocs, key);
       if(!activeChat || activeChat.pairId !== pairId) return;
       lastServerMessages = messages;
       const confirmedIds = new Set(messages.map(m => m.clientMsgId).filter(Boolean));
